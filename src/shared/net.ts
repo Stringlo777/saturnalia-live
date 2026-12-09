@@ -242,9 +242,11 @@ async function flushRoom() {
   writing = true;
   let failed = true;
   try {
-    const { error } = await db().from('rooms').update({ state }).eq('id', id);
-    failed = !!error;
-    if (!error && pendingRoom?.savedAt === revision) {
+    // Sin permiso sobre la fila (otra sesión, sala borrada) la respuesta es «bien» pero vacía: no se guardó nada.
+    const { data, error } = await db().from('rooms').update({ state }).eq('id', id).select('id');
+    failed = !!error || !data?.length;
+    if (failed) console.warn('No se pudo guardar la sala:', error?.message ?? 'no se actualizó ninguna fila');
+    else if (pendingRoom?.savedAt === revision) {
       pendingRoom = undefined;
       sessionStorage.removeItem('sat-pending-' + id);
     }

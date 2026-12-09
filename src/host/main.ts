@@ -55,8 +55,10 @@ if (!IS_LOCAL) {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15_000);
     try {
       const response = await send(input, { ...init, signal: init.signal ?? stop.signal });
-      cloud.failed = !response.ok;
-      if (response.ok) { cloud.saved = Math.max(cloud.saved, revision); cloud.okAt = Date.now(); }
+      // Una respuesta «bien» pero sin filas significa que no se guardó nada.
+      const rows = response.ok ? await response.clone().json().catch(() => null) : null;
+      cloud.failed = !(Array.isArray(rows) && rows.length);
+      if (!cloud.failed) { cloud.saved = Math.max(cloud.saved, revision); cloud.okAt = Date.now(); }
       return response;
     } catch (error) { cloud.failed = true; throw error; }
     finally { clearTimeout(timer); }

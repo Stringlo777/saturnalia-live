@@ -23,7 +23,7 @@ test.describe('con Supabase', () => {
   test.afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
   async function fakeSupabase(page: Page) {
-    const fake = { mode: 'ok' as 'ok' | 'anon' | '429' | 'caido' | 'colgado', saveOk: true, room: null as null | { id: string; code: string; state: unknown; host_id: string } };
+    const fake = { mode: 'ok' as 'ok' | 'anon' | '429' | 'caido' | 'colgado', saveOk: true, filas: 1, room: null as null | { id: string; code: string; state: unknown; host_id: string } };
     const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'anfitrion', exp, role: 'authenticated' })}.firma`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { id: 'anfitrion', aud: 'authenticated', role: 'authenticated', is_anonymous: true } };
@@ -56,8 +56,9 @@ test.describe('con Supabase', () => {
         }
         if (req.method() === 'PATCH') {
           if (!fake.saveOk) return json(500, { message: 'fallo simulado' });
+          if (!fake.filas) return json(200, []);
           if (fake.room) fake.room.state = req.postDataJSON().state;
-          return route.fulfill({ status: 204, headers: cors });
+          return json(200, [{ id: 'sala-1' }]);
         }
         return json(200, fake.room && url.searchParams.get('code') === `eq.${fake.room.code}` ? [fake.room] : []);
       }
@@ -111,6 +112,21 @@ test.describe('con Supabase', () => {
     await expect(state).toContainText('Cambios sin guardar');
     await shot(page, 'cambios-sin-guardar');
     fake.saveOk = true;
+    await expect(state).toHaveText('✓ Guardado en la nube', { timeout: 15_000 });
+  });
+
+  test('si la nube contesta «bien» pero no guardó ninguna fila, lo avisa y reintenta', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const fake = await fakeSupabase(page);
+    await page.goto(APP + '/host');
+    const state = page.locator('#save-state');
+    await expect(state).toHaveText('✓ Guardado en la nube');
+    fake.filas = 0;
+    await page.locator('#queue [data-h=rm]').first().click();
+    await expect(state).toContainText('Cambios sin guardar');
+    await page.waitForTimeout(5000);                       // sigue avisando aunque ya haya reintentado
+    await expect(state).toContainText('Cambios sin guardar');
+    fake.filas = 1;
     await expect(state).toHaveText('✓ Guardado en la nube', { timeout: 15_000 });
   });
 
