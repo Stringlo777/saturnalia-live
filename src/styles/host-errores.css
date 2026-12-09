@@ -1,0 +1,22 @@
+/* Avisos de robustez de la consola: arranque, errores en vivo y estado del guardado. */
+#boot{max-width:640px;margin:6vh auto;padding:24px;line-height:1.5;position:relative;z-index:2}
+#boot h2{font-size:30px;line-height:1.2}
+#boot h3{margin-top:28px}
+#boot a{color:#8c1b2a;font-weight:700}
+#boot button{min-height:48px;padding-inline:28px}
+#boot li{margin-bottom:6px}
+#boot code,#crash code{overflow-wrap:anywhere}
+#boot[hidden],#crash[hidden],#lost-room[hidden]{display:none}
+/* Si el programa de la consola nunca llega a cargar, esto aparece solo (sin JavaScript). */
+.boot-late{visibility:hidden;animation:boot-late 0s 15s forwards}
+@keyframes boot-late{to{visibility:visible}}
+
+#crash,#lost-room{background:#fff3d6;color:#352816;border:2px solid #c08535;border-radius:9px;padding:12px 16px}
+#crash{position:fixed;left:12px;right:12px;bottom:12px;max-width:640px;margin:auto;z-index:90;box-shadow:0 8px 30px #0008}
+#crash p,#lost-room p{margin:0 0 8px}
+#crash button:not(.pri),#lost-room button:not(.pri){border:1px solid #8a7650}
+#lost-room{margin-bottom:12px}
+.broken{border:2px solid #f0cd86;border-radius:9px;padding:12px;margin:8px 0}
+
+#save-state{font-size:13px;opacity:.8}
+#save-state[data-state=bad]{opacity:1;font-weight:700;background:#fff3d6;color:#7a1522;border-radius:5px;padding:6px 10px}
