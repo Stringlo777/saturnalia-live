@@ -277,11 +277,12 @@ export function hostLedger(pid: string, pts: number, game: string, why: string) 
 export async function playerJoin(code: string, name: string, cat: string): Promise<boolean> {
   if (IS_LOCAL) return true;
   const uid = await whoAmI(), c = db();
-  const found = await c.from('rooms').select('id').eq('code', code).maybeSingle();
+  // Por función y no leyendo `rooms`: la fila de la sala lleva toda la partida y el celular solo necesita su id.
+  const found = await c.rpc('sala_por_codigo', { p_code: code });
   const sinSala = found.error && pasajero(found.status);
   if (sinSala) throw sinSala;
   if (!found.data) return false;
-  roomId = found.data.id;
+  roomId = found.data as string;
   const saved = await c.from('players').upsert({ id: uid, room_id: roomId, name, cat });
   const sinGuardar = saved.error && pasajero(saved.status);
   if (sinGuardar) throw sinGuardar;
