@@ -173,13 +173,17 @@ function sesion(dura = 3600) {
 }
 
 /** Auth, tablas y Realtime falsos, con una «consola» que contesta con los puntos actuales. */
-async function supabaseFalso(page: Page, opts: { ocupado?: number; renovarFalla?: number } = {}) {
+async function supabaseFalso(page: Page, opts: { ocupado?: number; renovarFalla?: number; sinHttpSend?: boolean } = {}) {
   type Socket = { ws: WebSocketRoute; open: boolean; dead: boolean; topics: Map<string, string> };
   const sockets: Socket[] = [];
   let down = false, name = '';
+  const vivos = () => sockets.filter((s) => s.open && !s.dead);
   const fake = {
     points: 0, signups: [] as number[], refreshes: 0, joins: 0, ignoreJoins: 0,
-    channels: () => sockets.filter((s) => s.open && !s.dead).reduce((n, s) => n + s.topics.size, 0),
+    /** Lo que el celular envió, los envíos que se harán fallar y las consultas a la base. */
+    enviados: [] as { topic: string; m: any }[], fallarEnvios: 0, consultas: [] as { path: string; body: any }[],
+    channels: () => vivos().reduce((n, s) => n + s.topics.size, 0),
+    topics: () => vivos().flatMap((s) => [...s.topics.keys()]).sort(),
     /** El servidor avisa que el canal falló (CHANNEL_ERROR). */
     error() { for (const s of sockets) for (const [topic, ref] of s.topics) s.ws.send(JSON.stringify([ref, null, topic, 'phx_error', {}])); },
     /** El servidor cierra el canal (CLOSED), p. ej. al pasarse del límite de mensajes. */
@@ -203,27 +207,40 @@ async function supabaseFalso(page: Page, opts: { ocupado?: number; renovarFalla?
       return fake.signups.length <= (opts.ocupado ?? 0) ? json(429, { code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' }) : json(200, sesion());
     }
     if (path === '/auth/v1/token') return ++fake.refreshes <= (opts.renovarFalla ?? 0) ? json(503, { msg: 'sin servicio' }) : json(200, sesion());
-    if (path === '/rest/v1/rooms') return json(200, req.headers().accept?.includes('vnd.pgrst.object') ? { id: 'sala' } : [{ id: 'sala' }]);
+    // Envíos por HTTP: /realtime/v1/api/broadcast/<canal>/events/m (httpSend) o el envío clásico por lotes.
+    if (path.startsWith('/realtime/v1/api/broadcast')) {
+      if (down) return route.abort('internetdisconnected');
+      const canal = path.split('/')[5];
+      if (canal && opts.sinHttpSend) return json(404, {});
+      if (fake.fallarEnvios > 0) { fake.fallarEnvios--; return json(500, { error: 'fallo simulado' }); }
+      const lote: { topic: string; m: any }[] = canal
+        ? [{ topic: decodeURIComponent(canal), m: req.postDataJSON() }]
+        : req.postDataJSON().messages.map((x: any) => ({ topic: x.topic, m: x.payload }));
+      fake.enviados.push(...lote);
+      await route.fulfill({ status: 202, headers: cors, body: '' });
+      for (const { m } of lote) {
+        if (m.t === 'join') name = m.name;
+        if (m.t === 'join' || m.t === 'hello') estado();
+      }
+      return;
+    }
+    if (path.startsWith('/rest/')) fake.consultas.push({ path, body: req.postDataJSON() });
+    if (path === '/rest/v1/rpc/sala_por_codigo') return json(200, 'sala');
     return json(201, []);
   });
+  /** La «consola» difunde el estado a quienes escuchan `down`. */
+  function estado() {
+    for (const s of vivos()) for (const topic of s.topics.keys()) if (topic.endsWith(':down')) s.ws.send(JSON.stringify([null, null, topic, 'broadcast', { type: 'broadcast', event: 'm', payload: {
+      t: 'state', game: 'lobby', g: {}, rk: 0, trans: null, now: Date.now(), code: 'ABCD',
+      players: name ? { [UID]: { n: name, c: 'Adultos', p: fake.points, last: 0, x: 0 } } : {}, top: name ? [UID] : [],
+    } }]));
+  }
   await page.routeWebSocket(/sat-falso\.invalid\/realtime/, (ws) => {
     const sock: Socket = { ws, open: true, dead: down, topics: new Map() };
     sockets.push(sock);
     ws.onClose(() => { sock.open = false; sock.topics.clear(); void ws.close(); });
-    const estado = (topic: string) => ws.send(JSON.stringify([null, null, topic, 'broadcast', { type: 'broadcast', event: 'm', payload: {
-      t: 'state', game: 'lobby', g: {}, rk: 0, trans: null, now: Date.now(), code: 'ABCD',
-      players: name ? { [UID]: { n: name, c: 'Adultos', p: fake.points, last: 0, x: 0 } } : {}, top: name ? [UID] : [],
-    } }]));
     ws.onMessage((raw) => {
-      if (sock.dead) return;
-      if (typeof raw !== 'string') {          // difusión del cliente: trama binaria de Realtime 2.0
-        const [, joinRef, ref, topicLen, eventLen, metaLen] = raw;
-        const at = 7 + joinRef + ref, topic = raw.subarray(at, at + topicLen).toString();
-        const m = JSON.parse(raw.subarray(at + topicLen + eventLen + metaLen).toString());
-        if (m.t === 'join') name = m.name;
-        if (m.t === 'join' || m.t === 'hello') estado(topic);
-        return;
-      }
+      if (sock.dead || typeof raw !== 'string') return;   // el celular ya no difunde por el WebSocket
       const [joinRef, ref, topic, event] = JSON.parse(raw);
       const ok = () => ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]));
       if (event === 'phx_join') {
@@ -245,6 +262,49 @@ async function celularEnNube(browser: Browser, opts: Parameters<typeof supabaseF
   const puntos = (n: number, timeout = 10_000) => expect(phone.locator('#sc')).toContainText(`Campeonato · ${n} pts`, { timeout });
   return { ctx, phone, fake, puntos };
 }
+
+test('Supabase: el celular escucha solo «down», envía a «up» por HTTP y no lee la tabla rooms', async ({ browser }) => {
+  const { ctx, fake, puntos } = await celularEnNube(browser);
+  try {
+    await puntos(0);
+    expect(fake.topics()).toEqual(['realtime:sat:ABCD:down']);
+    expect(fake.enviados.map((e) => e.m.t)).toEqual(expect.arrayContaining(['join', 'hello']));
+    expect([...new Set(fake.enviados.map((e) => e.topic))]).toEqual(['sat:ABCD:up']);
+    expect(fake.consultas.find((c) => c.path === '/rest/v1/rpc/sala_por_codigo')?.body).toEqual({ p_code: 'ABCD' });
+    expect(fake.consultas.map((c) => c.path)).not.toContain('/rest/v1/rooms');
+  } finally { await ctx.close(); }
+});
+
+test('Supabase: la TV escucha «down» y los trazos («draw»), nunca lo que envían los celulares', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), tv = await ctx.newPage();
+  try {
+    const fake = await supabaseFalso(tv);
+    await tv.goto(`${ORIGIN}/tv?c=ABCD`);
+    await expect.poll(fake.topics).toEqual(['realtime:sat:ABCD:down', 'realtime:sat:ABCD:draw']);
+    await expect.poll(() => fake.enviados.some((e) => e.topic === 'sat:ABCD:up' && e.m.t === 'hello')).toBe(true);
+  } finally { await ctx.close(); }
+});
+
+test('Supabase: si un envío falla, el celular lo repite solo y entra', async ({ browser }) => {
+  const ctx = await browser.newContext(phoneOpts()), phone = await ctx.newPage();
+  try {
+    const fake = await supabaseFalso(phone);
+    fake.fallarEnvios = 3;
+    await phone.goto(`${ORIGIN}/?c=ABCD`);
+    await phone.fill('#jn', 'Ana'); await phone.click('#jf button.pri');
+    await expect(phone.locator('#sc')).toContainText('Campeonato · 0 pts', { timeout: 15_000 });
+    expect(fake.fallarEnvios).toBe(0);
+    await expect.poll(() => fake.enviados.some((e) => e.m.t === 'join')).toBe(true);
+  } finally { await ctx.close(); }
+});
+
+test('Supabase: con un servidor sin httpSend se usa el envío HTTP clásico', async ({ browser }) => {
+  const { ctx, fake, puntos } = await celularEnNube(browser, { sinHttpSend: true });
+  try {
+    await puntos(0);
+    expect(fake.enviados.map((e) => e.m.t)).toContain('join');
+  } finally { await ctx.close(); }
+});
 
 type Fake = Awaited<ReturnType<typeof supabaseFalso>>;
 const FALLOS: [string, (f: Fake) => void][] = [
