@@ -1,0 +1,29 @@
+/* Un tema por juego: aurora · luces · teatro · fogata · ventisca · galería */
+body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;transition:opacity .6s}
+body[data-theme=aurora]{background:#06201f}
+body[data-theme=aurora]::before{background:radial-gradient(40% 50% at 20% 30%,#2de2a7aa,transparent 70%),radial-gradient(45% 55% at 75% 25%,#7b5cff99,transparent 70%),radial-gradient(50% 40% at 50% 80%,#2fb8ff88,transparent 70%);background-size:140% 140%;animation:aurora 14s ease-in-out infinite alternate;filter:blur(28px)}
+@keyframes aurora{from{background-position:0 0;transform:scale(1)}to{background-position:60% 40%;transform:scale(1.15) rotate(3deg)}}
+
+body[data-theme=luces]{background:#0c1233}
+body[data-theme=luces]::before{background:radial-gradient(circle,#ff3b5c 0 6px,transparent 7px) 0 14px/90px 40px repeat-x,radial-gradient(circle,#ffd166 0 6px,transparent 7px) 30px 24px/90px 40px repeat-x,radial-gradient(circle,#4cc9f0 0 6px,transparent 7px) 60px 14px/90px 40px repeat-x;height:70px;bottom:auto;animation:blink 1.6s steps(2) infinite;filter:drop-shadow(0 0 8px #fff8)}
+@keyframes blink{50%{opacity:.35}}
+
+body[data-theme=teatro]{background:radial-gradient(70% 90% at 50% 0,#6b1220,#1c0509 70%)}
+body[data-theme=teatro]::before{background:linear-gradient(90deg,#7d0f1e 0,#a8162a 6%,#6e0a15 12%,transparent 14%,transparent 86%,#6e0a15 88%,#a8162a 94%,#7d0f1e 100%),conic-gradient(from 160deg at 50% -10%,transparent 0 10deg,#fff3 20deg,transparent 30deg);animation:spot 6s ease-in-out infinite alternate}
+@keyframes spot{from{filter:brightness(.8)}to{filter:brightness(1.2)}}
+
+body[data-theme=fogata]{background:linear-gradient(#1b0f08,#2b1408 60%,#4a1d06)}
+body[data-theme=fogata]::before{background:radial-gradient(50% 45% at 50% 105%,#ff9f1caa,#ff4d0055 50%,transparent 75%),radial-gradient(circle,#ffb347 0 2px,transparent 3px) 0 0/70px 90px;animation:fire 1.4s ease-in-out infinite alternate}
+@keyframes fire{from{transform:scale(1);opacity:.85;background-position:0 0,0 0}to{transform:scale(1.06);opacity:1;background-position:0 0,15px -60px}}
+
+body[data-theme=ventisca]{background:linear-gradient(#10243f,#2c4a6e)}
+body[data-theme=ventisca]::before{background:radial-gradient(circle,#fff 0 2px,transparent 3px) 0 0/90px 90px,radial-gradient(circle,#fffc 0 3px,transparent 4px) 30px 40px/130px 130px,radial-gradient(circle,#fff9 0 1.5px,transparent 2.5px) 10px 10px/60px 60px;animation:snow 7s linear infinite}
+@keyframes snow{to{background-position:-60px 90px,-40px 170px,-20px 60px}}
+
+body[data-theme=galeria]{background:#efe3cc;color:var(--ink)}
+body[data-theme=galeria]::before{background:repeating-linear-gradient(90deg,#00000008 0 2px,transparent 2px 40px),linear-gradient(#fff6,transparent 30%)}
+body[data-theme=galeria] .card,body[data-theme=galeria] .chip,body[data-theme=galeria] .stm .s{color:var(--ink);background:#fff9}
+body[data-theme=galeria] .timer{color:#a8162a}
+body[data-theme=galeria] .q.frame,body[data-theme=galeria] .title{color:#5a3a1a}
+body[data-theme=galeria] .q.frame{border:12px double #8a5a2b;background:#fffdf5;padding:2vh 2vw;border-radius:6px}
+body[data-theme=galeria] .brow i{background:#8a5a2b;color:#fff}

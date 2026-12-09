@@ -1,0 +1,45 @@
+// Respaldo sin internet: sirve la app compilada (dist/) y retransmite mensajes por WebSocket.
+//   npm run local            → http://IP-de-la-laptop:5173
+// La app detecta el modo local porque este servidor inyecta window.SAT_LOCAL = true en cada página.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { netHandler } from './net.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const PORT = +(process.env.PORT || 5173);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.webm': 'video/webm' };
+const PAGES = { '/': 'index.html', '/host': 'host.html', '/tv': 'tv.html', '/inicio': 'inicio.html', '/demo': 'demo.html' };
+
+const server = http.createServer((req, res) => {
+  if (netHandler(req, res)) return;
+  const url = new URL(req.url, 'http://x'), p = PAGES[url.pathname] ?? url.pathname.slice(1);
+  const file = path.normalize(path.join(root, p));
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('No encontrado'); }
+  const ext = path.extname(file);
+  res.writeHead(200, { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  if (ext === '.html') return res.end(fs.readFileSync(file, 'utf8').replace('<head>', '<head><script>window.SAT_LOCAL=true</script>'));
+  fs.createReadStream(file).pipe(res);
+});
+
+// Salas: cada cliente recibe lo que envían los demás de su sala.
+const wss = new WebSocketServer({ server, path: '/ws' });
+const rooms = new Map();
+wss.on('connection', (ws, req) => {
+  const room = new URL(req.url, 'http://x').searchParams.get('room') || 'x';
+  if (!rooms.has(room)) rooms.set(room, new Set());
+  const set = rooms.get(room); set.add(ws);
+  ws.on('message', (data, isBinary) => { for (const c of set) if (c !== ws && c.readyState === 1) c.send(data, { binary: isBinary }); });
+  ws.on('close', () => set.delete(ws));
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log('\n🎄 Saturnalia Live · modo local (sin internet)\n');
+  console.log(`   Consola:  http://localhost:${PORT}/host`);
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const i of list ?? []) if (i.family === 'IPv4' && !i.internal) console.log(`   Invitados (Wi-Fi): http://${i.address}:${PORT}   ← abre la consola con esta IP para que el QR sirva`);
+  console.log(`\n   Si hace falta exponerlo:  cloudflared tunnel --url http://localhost:${PORT}\n`);
+});

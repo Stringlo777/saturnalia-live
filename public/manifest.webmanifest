@@ -1,0 +1,2 @@
+{"name":"Saturnalia Live","short_name":"Saturnalia","description":"Battle royale navideño: 20 juegos para toda la familia","lang":"es","start_url":"/","scope":"/","display":"standalone","orientation":"any","background_color":"#0a1428","theme_color":"#0b3626",
+"icons":[{"src":"/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},{"src":"/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"},{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]}

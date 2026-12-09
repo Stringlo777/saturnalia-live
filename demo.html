@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Saturnalia · Demo</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#050b16;font-family:Poppins,sans-serif;color:#fff;overflow:hidden}
+.stage{position:relative;width:1600px;height:900px;background:radial-gradient(90% 90% at 30% 10%,#123a31,#050b16)}
+.f{position:absolute;overflow:hidden;border-radius:18px;border:2px solid #ffffff30;box-shadow:0 20px 60px #000a;background:#000}
+.f iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}
+.tag{position:absolute;z-index:3;top:8px;left:10px;background:#000a;border-radius:99px;padding:2px 12px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#host{left:14px;top:14px;width:760px;height:772px}#host iframe{width:1200px;height:1220px;transform:scale(.6333)}
+#tv{left:788px;top:14px;width:798px;height:449px}#tv iframe{width:1280px;height:720px;transform:scale(.6234)}
+.ph{top:477px;width:150px;height:309px;border-radius:22px}.ph iframe{width:390px;height:804px;transform:scale(.385)}
+#cap{position:absolute;left:14px;right:14px;bottom:12px;height:100px;border-radius:20px;background:linear-gradient(90deg,#0e3b2ef0,#0a1428f0);border:2px solid #ffd27a88;display:flex;align-items:center;gap:20px;padding:0 26px;box-shadow:0 0 40px #ffd27a33}
+#cap .n{font:44px "Archivo Black";color:#ffd27a;min-width:64px;text-align:center}#cap .t{font-size:27px;font-weight:700;line-height:1.25}#cap .t small{display:block;font-size:17px;font-weight:500;opacity:.8;margin-top:2px}
+</style><link rel="stylesheet" href="/src/styles/arena.css"></head><body class="arena demo-view"><div class="stage">
+<div class="f" id="host"><span class="tag">Consola del anfitrión</span><iframe name="host" src="/host"></iframe></div>
+<div class="f" id="tv"><span class="tag">Pantalla TV</span></div>
+<div id="phones"></div>
+<div id="cap"><div class="n" id="capn">✳</div><div class="t" id="capt">Sala de demostración</div><button id="connect-demo" disabled>Conectar pantallas</button></div></div>
+<script>
+const stage = document.querySelector('.stage');
+function fitStage() {
+  const scale = Math.min(innerWidth / 1600, innerHeight / 900);
+  stage.style.transform = 'scale(' + scale + ')';
+}
+window.addEventListener('resize', fitStage);
+fitStage();
+const NAMES=['Ana','Beto','Caro','Dani','Eli'],CATS=['Peques','Chavos','Adultos','Sabios','Adultos'];
+NAMES.forEach((n,i)=>{const d=document.createElement('div');d.className='f ph';d.style.left=(788+i*162)+'px';d.innerHTML='<span class="tag">'+n+'</span>';document.getElementById('phones').appendChild(d)});
+window.cap=(n,t,s)=>{document.getElementById('capn').textContent=n;document.getElementById('capt').innerHTML=t+(s?'<small>'+s+'</small>':'')};
+window.startGuests=(code)=>{
+  if(document.querySelector('#tv iframe'))return;
+  document.querySelector('#connect-demo').hidden=true;
+  const tv=document.createElement('iframe');tv.name='tv';tv.src='/tv?c='+code;document.getElementById('tv').appendChild(tv);
+  document.querySelectorAll('.ph').forEach((d,i)=>{const f=document.createElement('iframe');f.name='p'+i;f.src='/?c='+code+'&as='+NAMES[i];d.appendChild(f)});
+};
+const connect=document.querySelector('#connect-demo');
+const roomCode=()=>document.querySelector('#host iframe').contentDocument?.querySelector('#code')?.textContent.trim();
+const ready=setInterval(()=>{if(/^[A-Z]{4}$/.test(roomCode()||'')){connect.disabled=false;clearInterval(ready)}},500);
+connect.onclick=()=>{const code=roomCode();if(code)window.startGuests(code)};
+</script></body></html>

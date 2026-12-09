@@ -1,0 +1,19 @@
+/* Pulido iPhone (2026-12-05): que la app de los invitados se sienta nativa. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* sin el rebote/arrastre de toda la página mientras juegas (el scroll interno sigue) */
+html:has(body.player-view),body.player-view{overscroll-behavior:none}
+/* 100vh en Safari incluye la barra: la pantalla saltaba al aparecer/desaparecer */
+#app{min-height:100vh;min-height:100dvh}
+.player-view #app{padding-top:max(14px,env(safe-area-inset-top))}
+.player-view[data-game] .top{margin-top:0;padding-top:calc(12px + env(safe-area-inset-top,0px))}
+/* menos de 16 px en un campo = Safari hace zoom al tocarlo */
+@media (pointer:coarse){input,select,textarea{font-size:max(16px,1em)}}
+/* toque: respuesta inmediata al presionar, rebote suave al soltar */
+button,.tapbtn,.io,[data-s]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){
+  button:active:not(:disabled),[data-s]:active{transition-duration:.05s!important}
+  button{transition-timing-function:cubic-bezier(.34,1.56,.64,1)}
+}
+/* desplazamiento con inercia y sin desbordes laterales */
+.player-view .pwrap{overflow-x:clip}
+.player-view img{-webkit-user-drag:none}

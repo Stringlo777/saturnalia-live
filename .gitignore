@@ -1,0 +1,14 @@
+node_modules
+dist
+.vercel
+test-results
+playwright-report
+_base_old
+
+# secretos y datos locales
+.env
+.env.*
+!.env.example
+ACCESOS SATURNALIA.txt
+*.log
+.codex/

@@ -1,0 +1,144 @@
+/* ===================== Rediseño «Nochebuena» ===================== */
+:root{
+  --gold:#FFD27A;--gold-2:#FFB347;--ruby:#E5384F;--ruby-2:#B3162D;--pine:#0E3B2E;--night:#0A1428;--cream:#FFF4DC;--ink:#2a2330;
+  --glass:linear-gradient(160deg,#ffffff2e,#ffffff0e);--edge:#ffffff30;--shadow:0 14px 44px #0006,inset 0 1px 0 #ffffff3d;
+  --r:24px;--ease:cubic-bezier(.2,.9,.25,1);--spring:cubic-bezier(.3,1.5,.5,1);
+}
+body{letter-spacing:.005em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+/* viñeta y grano de película: dan profundidad a todos los temas */
+body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(120% 90% at 50% 40%,transparent 55%,#00000066 100%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* superficies */
+.card{background:var(--glass);border:1px solid var(--edge);box-shadow:var(--shadow);border-radius:var(--r)}
+.stp,.mine,.rcard,.rk,.pp,.mk,.gt,.adapt,.judge{backdrop-filter:blur(10px) saturate(1.2)}
+
+/* botones con relieve y rebote */
+button{transition:transform .18s var(--spring),box-shadow .2s,filter .2s,background .2s;background:linear-gradient(180deg,#ffffff38,#ffffff1c);border:1px solid #ffffff26;box-shadow:0 3px 0 #0004}
+@media (hover:hover){button:hover:not(:disabled){filter:brightness(1.14);transform:translateY(-1px)}}
+button:active:not(:disabled){transform:translateY(2px) scale(.97);box-shadow:0 1px 0 #0004}
+button.pri{background:linear-gradient(180deg,#ff5a70,var(--ruby) 55%,var(--ruby-2));border-color:#ff8a99;box-shadow:0 4px 0 #6e0f1f,0 10px 24px #e5384f55}
+button.gold{background:linear-gradient(180deg,#ffe5a8,var(--gold) 55%,var(--gold-2));color:var(--ink);border-color:#fff3c9;box-shadow:0 4px 0 #a8731c,0 10px 24px #ffd27a44}
+input,select{border:2px solid transparent;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 4px #ffd27a55}
+
+/* títulos con brillo dorado */
+.title,.est-t h1{background:linear-gradient(100deg,#fff 20%,var(--gold) 45%,#fff 60%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 6s linear infinite;text-shadow:none;filter:drop-shadow(0 4px 14px #0008)}
+body[data-theme=galeria] .title{background:none;color:#5a3a1a;filter:none;animation:none}
+@keyframes shimmer{to{background-position:-220% 0}}
+.est-n{background:linear-gradient(160deg,#ffffff40,#ffffff10);box-shadow:var(--shadow),0 0 40px #ffd27a33;animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px)}}
+
+/* entrada escalonada: solo cuando cambia el juego (no parpadea con cada actualización) */
+.stp,.rk,.pp,.rcard,.catcard,.pcol{animation:none!important}
+.enter .tvwrap>*,.enter .pwrap>*{animation:up .7s var(--ease) both}
+.enter .tvwrap>*:nth-child(2),.enter .pwrap>*:nth-child(2){animation-delay:.08s}.enter .tvwrap>*:nth-child(3),.enter .pwrap>*:nth-child(3){animation-delay:.16s}
+.enter .stp,.enter .rk,.enter .pp,.enter .rcard,.enter .catcard{animation:up .65s var(--spring) both!important;animation-delay:calc(var(--i,0) * 110ms + .2s)!important}
+.enter .pcol .pbar{animation:grow 1.2s var(--spring) both!important}
+@keyframes up{from{opacity:0;transform:translateY(26px) scale(.97);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.stp{transition:transform .3s var(--spring)}.stp:hover{transform:translateY(-4px)}
+.rk.gold{box-shadow:0 0 0 1px #ffd27a88,0 0 30px #ffd27a33;position:relative;overflow:hidden}
+.rk.gold::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,#ffffff40 50%,transparent 60%);transform:translateX(-120%);animation:sheen 3.5s ease-in-out infinite}
+@keyframes sheen{to{transform:translateX(120%)}}
+.bump{animation:bump .5s var(--spring)}@keyframes bump{40%{transform:scale(1.35);color:#fff}}
+
+/* barra de campeones de la TV */
+#tbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:1vw;justify-content:center;padding:1.1vh 2vw;
+  background:linear-gradient(0deg,#050b16f2,#050b16b0 70%,transparent);transform:translateY(110%);transition:transform .6s var(--ease)}
+#tbar.show{transform:none}
+.tb{display:flex;align-items:center;gap:.7vw;background:linear-gradient(160deg,#ffffff2b,#ffffff0f);border:1px solid var(--edge);border-radius:99px;padding:.5vh 1.2vw .5vh .6vw;font-weight:800;font-size:clamp(12px,1.5vw,24px);white-space:nowrap}
+.tb b{font-size:1.2em;min-width:1.4em;text-align:center}.tb span{max-width:11vw;overflow:hidden;text-overflow:ellipsis}.tb i{font-style:normal;color:var(--gold);font-family:"Archivo Black";min-width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
+.tb.lead{background:linear-gradient(160deg,#ffd27a66,#ffb34722);border-color:var(--gold);box-shadow:0 0 24px #ffd27a55}
+body:has(#tbar.show) .tvwrap{padding-bottom:9vh}
+
+/* aviso de puntos en el celular */
+.gain{position:fixed;left:50%;top:38%;z-index:120;transform:translateX(-50%);font:clamp(72px,24vw,150px) "Archivo Black";color:var(--gold);
+  text-shadow:0 6px 0 #a8731c,0 0 50px #ffd27acc;pointer-events:none;animation:gain 1.8s var(--ease) forwards}
+@keyframes gain{0%{opacity:0;transform:translate(-50%,40px) scale(.3)}18%{opacity:1;transform:translate(-50%,0) scale(1.15)}30%{transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-130px) scale(1)}}
+
+/* telón de terciopelo con flecos dorados y reflector */
+#curtain .cp{background:linear-gradient(90deg,#4a0710 0,#8b0f1c 8%,#5a0a14 16%,#a8162a 26%,#6e0a15 36%,#9b1224 48%,#5a0a14 60%,#a8162a 72%,#6e0a15 84%,#8b0f1c 100%);box-shadow:0 0 80px #000c,inset 0 -90px 90px #0007}
+#curtain .cp::after{content:"";position:absolute;top:0;bottom:0;width:14px;background:repeating-linear-gradient(180deg,var(--gold) 0 10px,#c98a12 10px 20px);box-shadow:0 0 18px #ffd27a99}
+#curtain .l::after{right:0}#curtain .r::after{left:0}
+#curtain::before{content:"";position:absolute;inset:0;background:radial-gradient(45% 60% at 50% 40%,#ffe9b055,transparent 70%);opacity:0;transition:opacity .6s}#curtain.closed::before{opacity:1}
+.cd{text-shadow:0 0 60px #ffd27a,0 8px 30px #000}.cn{letter-spacing:.02em}
+
+/* teléfono: encabezado de cristal */
+.top{position:sticky;top:0;z-index:30;margin:-14px -14px 0;padding:12px 14px;background:linear-gradient(180deg,#050b16cc,#050b1688);backdrop-filter:blur(14px);border-bottom:1px solid var(--edge)}
+.score{background:linear-gradient(160deg,#ffd27a33,#ffd27a10);border:1px solid #ffd27a66;border-radius:99px;padding:2px 12px;display:inline-block;font-size:19px}
+.ph-card,.pwrap{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+button,.ans button,.bc,.io{touch-action:manipulation}
+.io{box-shadow:0 12px 0 #5a0d14,0 0 60px #e5384f66;animation:breathe 2.2s ease-in-out infinite}@keyframes breathe{50%{box-shadow:0 12px 0 #5a0d14,0 0 90px #ff6070aa}}
+.mine.gold{animation:pulseglow 1.6s ease-in-out infinite}@keyframes pulseglow{50%{box-shadow:0 0 0 5px #ffd27a55,0 0 40px #ffd27a}}
+
+/* consola: barra superior fija y tarjetas más claras */
+header.h{position:sticky;top:0;z-index:40;margin:-14px -14px 14px;padding:12px 14px;background:linear-gradient(180deg,#050b16e6,#050b16b0);backdrop-filter:blur(14px);border-bottom:1px solid var(--edge)}
+header.h h1{background:linear-gradient(100deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pl,.qi{transition:background .2s}.pl:hover,.qi:hover{background:#ffffff12;border-radius:10px}
+.qi .row button{opacity:.75}.qi:hover .row button{opacity:1}
+#cur h2{font-size:26px}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#ffffff40;border-radius:9px}::-webkit-scrollbar-track{background:transparent}
+
+/* lobby de la TV */
+.qrbox{box-shadow:0 0 0 8px #ffffff22,0 0 80px #ffd27a55;animation:float 6s ease-in-out infinite}
+.names .chip{box-shadow:0 4px 0 #0003}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* ===== Compatibilidad (Safari/iOS) y accesibilidad ===== */
+.card,.stp,.mine,.rcard,.rk,.pp,.mk,.gt,.adapt,.judge,.tile,.vnote,.steps-l li,.tb,.top,header.h,#tbar{-webkit-backdrop-filter:blur(10px) saturate(1.2)}
+.top,header.h{-webkit-backdrop-filter:blur(14px)}
+body{min-height:100vh;min-height:100dvh}.tvwrap{min-height:100vh;min-height:100dvh}#app{min-height:100vh;min-height:100dvh}
+#app{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:12px}
+.ans button,.votes-ph button,.bc,.chips-in button{min-height:44px}
+input,select,textarea{font-size:16px}                                  /* iOS no hace zoom al enfocar */
+body.idle,body.idle *{cursor:none!important}
+/* reconectando */
+#conn{position:fixed;top:0;left:50%;z-index:200;transform:translate(-50%,-120%);background:linear-gradient(180deg,#ffb347,#e29a1f);color:var(--ink);font-weight:800;padding:8px 20px;border-radius:0 0 16px 16px;box-shadow:0 8px 24px #0007;transition:transform .35s var(--ease)}
+#conn.show{transform:translate(-50%,0)}
+/* anuncio del ganador en la TV */
+.cheer{position:fixed;inset:0;z-index:110;display:grid;place-items:center;pointer-events:none;background:radial-gradient(60% 60% at 50% 50%,#0009,transparent 80%);animation:cheerbg 3.6s ease forwards}
+.ch-in{display:flex;align-items:center;gap:2.4vw;background:linear-gradient(160deg,#ffe5a8f2,#ffb347f2);color:var(--ink);border-radius:40px;padding:3vh 4vw;box-shadow:0 0 0 6px #fff8,0 30px 90px #000a,0 0 120px #ffd27a;animation:cheerin 3.6s var(--spring) forwards}
+.ch-m{font-size:clamp(70px,12vw,200px);animation:waddle 1s ease-in-out infinite}
+.ch-t{display:flex;flex-direction:column;line-height:1.05}.ch-t small{font-weight:800;letter-spacing:.1em;text-transform:uppercase;font-size:clamp(12px,1.5vw,24px);opacity:.75}
+.ch-t b{font:clamp(36px,7vw,120px) "Archivo Black"}.ch-t i{font:normal clamp(30px,5vw,84px) "Archivo Black";color:#b3162d}
+@keyframes cheerin{0%{transform:scale(.2) rotate(-8deg);opacity:0}14%{transform:scale(1.08) rotate(2deg);opacity:1}22%{transform:scale(1)}85%{transform:scale(1);opacity:1}100%{transform:scale(.9) translateY(-40px);opacity:0}}
+@keyframes cheerbg{0%,100%{opacity:0}10%,85%{opacity:1}}
+
+/* ===== Pantalla de entrada del invitado ===== */
+.join{text-align:center;display:flex;flex-direction:column;gap:6px;padding:8px 2px}
+.join-star{font-size:64px;filter:drop-shadow(0 0 22px #ffd27acc);animation:float 4s ease-in-out infinite}
+.join .title{font-size:clamp(34px,10vw,52px);margin:.05em 0}.join-sub{margin:0 0 10px;font-size:14px}
+.join form{background:var(--glass);border:1px solid var(--edge);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;text-align:left;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.join-l{display:block;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.9}.join-l input{margin-top:6px;font-weight:700;font-size:18px}
+.join-q{margin:16px 0 8px;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+.join-cats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.join-cats button{display:flex;flex-direction:column;align-items:center;gap:0;padding:12px 6px;background:var(--c);color:var(--ink);border:3px solid transparent;border-radius:18px;transition:transform .2s var(--spring),border-color .2s,box-shadow .2s;box-shadow:0 4px 0 #0003}
+.join-cats button .ce{font-size:28px}.join-cats button small{opacity:.7;font-weight:700}
+.join-cats button.sel{border-color:#fff;transform:scale(1.04);box-shadow:0 0 0 3px var(--gold),0 8px 22px #0006}
+.join-go{width:100%;margin-top:16px;padding:16px;font-size:19px;border-radius:18px}
+
+/* ===== Ajustes tras revisar tamaños (TV 1024–1920, celular 320–430) ===== */
+/* Los elementos grandes de la TV respetan también la altura de la pantalla, para que nada tape la barra de campeones. */
+.est-n{font-size:clamp(46px,min(9vw,13vh),140px)}
+.est-t h1{font-size:clamp(24px,min(3.9vw,6.6vh),62px)}
+.stp-e{font-size:clamp(38px,min(7.2vw,13vh),120px)}.stp p{font-size:clamp(14px,min(2vw,3.4vh),34px)}
+.safe-e,.ice-e,.disc-e,.dance-e{font-size:clamp(54px,min(9vw,14vh),150px)}.disc-e{font-size:clamp(70px,min(14vw,20vh),240px)}
+.digits span{font-size:clamp(28px,min(5.4vw,8vh),90px)}
+.ice h2,.buzzed h2,.dance h2,.disc h2{font-size:clamp(24px,min(4vw,6.4vh),64px)}.buzzed h2{font-size:clamp(30px,min(6vw,9vh),100px)}
+.safe,.ice,.buzzed{padding:2vh 2vw}
+.tvwrap{padding-top:2.4vh}
+body:has(#tbar.show) .tvwrap{padding-bottom:10.5vh}
+@media(max-height:800px){.est{gap:1.4vh}.stp{padding:2.2vh 1.2vw 1.6vh}.est-f{padding:.9vh 1.4vw}.rk{padding:.5vh 1.2vw;margin:.35vh 0}}
+.ph-timer{font-size:clamp(40px,min(15vw,9vh),64px)}
+
+/* celular: lo que hay que tocar queda siempre a la mano, aunque la pantalla sea baja */
+.gcode,.bingo-btn{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));z-index:20}
+.gcode{background:#050b16d9;padding:8px;border-radius:18px;border:1px solid var(--edge);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.bingo-btn{box-shadow:0 6px 0 #6e0f1f,0 12px 30px #000a}
+.top:has(#me:empty){display:none}                                        /* sin barra vacía antes de entrar */
+.join-star{font-size:50px}.join-cats button{padding:8px 4px}.join-cats button .ce{font-size:24px}.join-go{position:sticky;bottom:10px}
+.big-t{font-size:clamp(48px,min(9vw,14vh),150px)!important;letter-spacing:.04em;text-shadow:0 0 40px #ffd27a88}
+/* lista de podio: cinco filas caben siempre sobre la barra de campeones */
+.est-pod{gap:1vh}.pp{padding:1vh 2vw}.pp .pm{font-size:clamp(28px,min(5vw,8vh),80px)}.pp .pn{font-size:clamp(22px,min(3.6vw,6vh),60px)}.pp .pv{font-size:clamp(20px,min(3vw,5vh),48px)}
+.prize{font-size:clamp(16px,min(2.6vw,4.4vh),42px);padding:1vh 2.4vw;margin-top:1.2vh}
