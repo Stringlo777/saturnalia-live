@@ -5,7 +5,7 @@ import { norm } from '../games/helpers';
 import { BONO_ESPIRITU } from '../games/guia';
 import { connBanner, keepAwake } from '../shared/chrome';
 import type { HostCtx } from '../games/types';
-import { checkpointRoom, hostLedger, hostNewRoom, hostOpenRoom, hostSave, IS_LOCAL, isLoopback, joinOptions, openChannel, reachable, type JoinOpt } from '../shared/net';
+import { AHORRO, checkpointRoom, hostLedger, hostNewRoom, hostOpenRoom, hostSave, IS_LOCAL, isLoopback, joinOptions, openChannel, reachable, type JoinOpt } from '../shared/net';
 import { sfx } from '../shared/audio';
 import { confetti, TRANS_MS } from '../shared/fx';
 import type { Entry, Pub, PubPlayer, Room } from '../shared/types';
@@ -97,7 +97,7 @@ async function main() {
   if (!BY_ID[room.game]) { room.game = 'lobby'; room.g = {}; }
   room.g ||= BY_ID[room.game].init();
   room.queue = room.queue.filter(id => BY_ID[id]);
-  const net = await openChannel(room.code);
+  const net = await openChannel(room.code, 'host');
   const tvc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sat-tv-' + room.code) : null;
   let nextEntry = Math.max(0, ...room.ledger.map((e) => e.id)) + 1;
   const seen: Record<string, number> = {};
@@ -110,6 +110,10 @@ async function main() {
   const last = (id: string) => room.ledger.filter((e) => e.pid === id && !e.void && e.rk >= room.rk - 1).reduce((a, e) => a + e.pts, 0);
   const ranked = () => Object.keys(room.players).sort((a, b) => pts(b) - pts(a) || room.players[a].n.localeCompare(room.players[b].n));
   const now = () => Date.now();
+  /** Cuándo salió lo último a la red (ver `sendState`). */
+  let stateAt = 0;
+  /** Mensaje suelto de la consola: cuesta lo mismo que un estado, así que el siguiente estado le deja su hueco. */
+  const direct = (msg: any) => { stateAt = now(); net.send(msg); };
 
   const ctx: HostCtx = {
     room, now,
@@ -118,8 +122,8 @@ async function main() {
     award(id, p, why = '', game = room.game) { if (!room.players[id]) return; room.ledger.push({ id: nextEntry++, pid: id, pts: p, game, why, rk: room.rk, edition: game === room.game ? room.g.edition : undefined }); hostLedger(id, p, game, why); },
     revokeEntry: id => undo(id),
     push: () => push(),
-    to: (id, msg) => net.send({ ...msg, to: id }),
-    bcast: (msg) => { net.send(msg); tvc?.postMessage(msg); if (msg.t === 'party') confetti(120); },
+    to: (id, msg) => direct({ ...msg, to: id }),
+    bcast: (msg) => { direct(msg); tvc?.postMessage(msg); if (msg.t === 'party') confetti(120); },
     newRound: () => { room.g.roundId = ++room.rk; },
   };
 
@@ -133,7 +137,17 @@ async function main() {
   window.addEventListener('pagehide', () => checkpointRoom(room, pending));
   function push() {
     pending = true; if (pt) return;
-    pt = window.setTimeout(() => { pt = 0; if (!pending) return; pending = false; const p = pub(); saveRoom(); net.send({ t: 'state', ...p }); tvc?.postMessage({ t: 'state', ...p }); drawPanel(); }, 100);
+    pt = window.setTimeout(() => { pt = 0; if (!pending) return; pending = false; saveRoom(); tvc?.postMessage({ t: 'state', ...pub() }); sendState(); drawPanel(); }, 100);
+  }
+  // La consola y la TV de esta laptop se actualizan al momento. A la red sale como mucho un estado cada STATE_MS,
+  // porque cada uno cuenta como 32 mensajes con 30 celulares. Tras una pausa, el primero sale sin esperar.
+  const STATE_MS = AHORRO ? 650 : 0;
+  let stateTimer = 0;
+  function sendState() {
+    if (stateTimer) return;                                  // ya hay uno por salir: llevará lo último
+    const go = () => { stateTimer = 0; stateAt = now(); net.send({ t: 'state', ...pub() }); };
+    const wait = stateAt + STATE_MS - now();
+    if (wait <= 0) go(); else stateTimer = window.setTimeout(go, wait);
   }
 
   // ---------- ¿está guardado? ----------
@@ -215,7 +229,8 @@ async function main() {
     if (m.t === 'hello') return push();
     if (m.game === 'pictionary' && room.game === m.game && room.rk === m.rk) {
       if (m.t === 'getBoard') {
-        net.send({ t: 'board', rk: room.rk, to: pid, strokes: room.g._strokes ?? [] });
+        // Sin trazos no se contesta: el lienzo de quien pregunta ya está vacío.
+        if (room.g._strokes?.length) direct({ t: 'board', rk: room.rk, to: pid, strokes: room.g._strokes });
         return;
       }
       if (m.t === 'stroke' || m.t === 'clear') {
@@ -381,7 +396,7 @@ async function main() {
     if (pressingControl) { panelPending = true; return; }
     const ids = ranked(); $('#cnt').textContent = `(${ids.length})`;
     const query = norm(($('#player-search') as HTMLInputElement).value);
-    $('#plist').innerHTML = ids.map((id, i) => { const p = room.players[id], on = !!p.seat || now() - (seen[id] ?? 0) < 30000;
+    $('#plist').innerHTML = ids.map((id, i) => { const p = room.players[id], on = !!p.seat || now() - (seen[id] ?? 0) < 70_000;   // el latido llega cada 30 s: aguanta perder uno
       if (query && !norm(p.n + ' ' + p.c).includes(query)) return '';
       return `<div class="pl ${on ? '' : 'off'}"><span>${i + 1}. ${esc(p.n)} <span class="pill" style="background:${CATC[p.c]}">${p.c}</span></span><span class="row"><b>${pts(id)}</b><button data-h="edit" data-v="${esc(id)}" aria-label="Editar a ${esc(p.n)}">Editar</button>${p.seat ? `<button data-h="seat-open" data-v="${esc(id)}">Jugar aquí</button>` : ''}${ext(id) ? `<small class="mute" title="Puntos de juegos extra">+${ext(id)} extra</small>` : ''}<button data-h="plus" data-v="${id}" title="Bono de espíritu: anima, ayuda a un peque o a una persona mayor y juega limpio">+${BONO_ESPIRITU} ✨</button><button data-h="minus" data-v="${id}" title="Quitar 1 punto">−1</button></span></div>`; }).join('') || (ids.length ? '<p class="mute">Sin coincidencias.</p>' : '<p class="mute">Nadie se ha unido todavía.</p>');
     const entries = room.ledger.filter(e => !e.void).reverse();

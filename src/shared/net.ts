@@ -2,8 +2,13 @@ import { createClient, type SupabaseClient, type RealtimeChannel } from '@supaba
 import type { Net, Room } from './types';
 import { uuid } from './util';
 
-declare global { interface Window { SAT_LOCAL?: boolean; SAT_SUPABASE?: { url: string; key: string } } }
+declare global { interface Window { SAT_LOCAL?: boolean; SAT_SUPABASE?: { url: string; key: string }; SAT_RITMO_NUBE?: boolean } }
 export const IS_LOCAL = !!window.SAT_LOCAL || new URLSearchParams(location.search).has('local');
+/**
+ * ¿Hay que ahorrar mensajes? El plan gratis de Supabase permite 100 por segundo y cada pantalla que recibe uno cuenta.
+ * En local no hay límite; `SAT_RITMO_NUBE` (herramienta de carga y pruebas) pide el mismo ritmo para poder medirlo.
+ */
+export const AHORRO = !IS_LOCAL || !!window.SAT_RITMO_NUBE;
 
 /** `?as=Ana` separa la identidad de cada pestaña: varios «celulares» en un mismo navegador (pruebas y video). */
 export const AS = new URLSearchParams(location.search).get('as') ?? '';
@@ -64,7 +69,16 @@ export async function whoAmI(): Promise<string> {
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
-/** Conexión con la sala: el WebSocket local o el canal de Supabase Realtime. */
+export type Rol = 'host' | 'tv' | 'player';
+/**
+ * La sala se reparte en canales para que nadie reciba (y gaste) lo que no usa:
+ * `up` lo escucha solo la consola, `down` los celulares y la TV, y `draw` (trazos) la consola y la TV.
+ */
+type Canal = 'up' | 'down' | 'draw';
+const ESCUCHA: Record<Rol, Canal[]> = { host: ['up', 'draw'], tv: ['down', 'draw'], player: ['down'] };
+const destino = (rol: Rol, tipo: string): Canal => (rol === 'host' ? 'down' : tipo === 'stroke' || tipo === 'clear' ? 'draw' : 'up');
+
+/** Conexión con la sala: el WebSocket local o los canales de Supabase Realtime. */
 interface Link {
   up(): boolean;
   post(m: any): void;
@@ -85,14 +99,14 @@ const answers = (waiting: Set<() => void>, ask: () => void) => new Promise<boole
   ask();
 });
 
-function localLink(code: string, deliver: Deliver, status: Status): Link {
+function localLink(code: string, rol: Rol, deliver: Deliver, status: Status): Link {
   let ws: WebSocket | undefined, retry = 0, opening = 0;
   const waiting = new Set<() => void>();
   const reset = () => {
     clearTimeout(retry); clearTimeout(opening);
     const old = ws; ws = undefined;
     if (old) { old.close(); status(false); }
-    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${code}`);
+    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${code}&sub=${ESCUCHA[rol]}`);
     ws = s;
     opening = window.setTimeout(reset, 4000);          // intento colgado: empezar otro
     s.onopen = () => { if (ws !== s) return; clearTimeout(opening); status(true); };
@@ -112,36 +126,55 @@ function localLink(code: string, deliver: Deliver, status: Status): Link {
     if (!(await ping()) && ws === s) reset();
   }, 3500);
   reset();
-  return { up, ping, reset, post: (m) => ws!.send(JSON.stringify(m)) };
+  return { up, ping, reset, post: (m) => ws!.send(JSON.stringify({ ...m, _ch: destino(rol, m.t) })) };
 }
 
-function cloudLink(code: string, deliver: Deliver, status: Status): Link {
+let sinHttpSend = false;
+/** Envía a un canal sin estar suscrito (por HTTP). Falla si el servidor no lo aceptó. */
+async function publicar(ch: RealtimeChannel, m: unknown) {
+  if (!sinHttpSend) {
+    try { await ch.httpSend('m', m, { timeout: 5000 }); return; }
+    catch (e) { if (!String(e).includes('returned 404')) throw e; sinHttpSend = true; }
+  }
+  // Servidores anteriores a httpSend(): send() en un canal sin suscribir usa el envío HTTP clásico.
+  if (await ch.send({ type: 'broadcast', event: 'm', payload: m }, { timeout: 5000 }) !== 'ok') throw new Error('No se pudo enviar');
+}
+
+function cloudLink(code: string, rol: Rol, deliver: Deliver, status: Status): Link {
   const c = db();
-  let ch: RealtimeChannel | undefined, joined = false, closing = false, retry = 0, tries = 0;
+  // La consola envía por el WebSocket, así que también se une a `down` (solo ella escribe ahí: no recibe nada).
+  const unirse: Canal[] = rol === 'host' ? [...ESCUCHA.host, 'down'] : ESCUCHA[rol];
+  const canal = (n: Canal) => c.channel(`sat:${code}:${n}`, { config: { broadcast: { self: false, ack: false } } });
+  let canales = new Map<Canal, RealtimeChannel>(), joined = false, closing = false, retry = 0, tries = 0;
   const waiting = new Set<() => void>();
   c.realtime.onHeartbeat((s) => { if (s === 'ok') waiting.forEach((f) => f()); });
   const open = () => {
-    const mine = c.channel('sat:' + code, { config: { broadcast: { self: false, ack: false } } });
-    ch = mine;
-    mine.on('broadcast', { event: 'm' }, (p) => { if (ch === mine) deliver(p.payload); });
-    mine.subscribe((s) => {
-      if (ch !== mine) return;                         // aviso de un canal ya descartado
-      joined = s === 'SUBSCRIBED';
-      if (joined) { clearTimeout(retry); retry = 0; tries = 0; }
-      // CHANNEL_ERROR, TIMED_OUT o CLOSED: canal nuevo (tras CLOSED la librería no lo intenta sola).
-      else retry ||= window.setTimeout(reset, Math.min(1500, 500 * 2 ** tries++) * (0.5 + Math.random() / 2));
-      status(joined);
-    }, 4000);
+    const mine = new Map(unirse.map((n) => [n, canal(n)]));
+    const listos = new Set<Canal>();
+    canales = mine;
+    for (const [n, ch] of mine) {
+      ch.on('broadcast', { event: 'm' }, (p) => { if (canales === mine) deliver(p.payload); });
+      ch.subscribe((s) => {
+        if (canales !== mine) return;                  // aviso de un canal ya descartado
+        const ok = s === 'SUBSCRIBED';
+        if (ok) listos.add(n); else listos.delete(n);
+        joined = listos.size === mine.size;
+        if (joined) { clearTimeout(retry); retry = 0; tries = 0; }
+        // CHANNEL_ERROR, TIMED_OUT o CLOSED: canales nuevos (tras CLOSED la librería no lo intenta sola).
+        else if (!ok) retry ||= window.setTimeout(reset, Math.min(1500, 500 * 2 ** tries++) * (0.5 + Math.random() / 2));
+        if (joined || !ok) status(joined);
+      }, 4000);
+    }
   };
   const reset = async () => {
     if (closing) return;
     closing = true; joined = false;
     clearTimeout(retry); retry = 0;
-    const old = ch; ch = undefined;
+    const old = [...canales.values()]; canales = new Map();
     status(false);
     try {
       await c.realtime.disconnect();                   // el socket puede estar muerto aunque parezca abierto
-      if (old) await c.removeChannel(old);             // sin esto, channel() devolvería el mismo canal viejo
+      await Promise.all(old.map((ch) => c.removeChannel(ch)));   // sin esto, channel() devolvería los canales viejos
     } catch (e) { console.warn('No se pudo cerrar la conexión anterior', e); }
     retryRefresh();                                    // si la sesión venció mientras no había red
     closing = false;
@@ -149,19 +182,38 @@ function cloudLink(code: string, deliver: Deliver, status: Status): Link {
   };
   const up = () => joined && c.realtime.isConnected();
   open();
+
+  // Celulares y TV no se suscriben a donde escriben (recibirían, y se cobraría, lo de los 30): envían por HTTP.
+  const salidas = new Map<Canal, RealtimeChannel>(), filas = new Map<Canal, Promise<void>>();
+  async function entregar(n: Canal, m: any) {
+    if (!salidas.has(n)) salidas.set(n, canal(n));
+    for (let intento = 0; ; intento++) {
+      try { return await publicar(salidas.get(n)!, m); }
+      catch (e) {
+        if (m.t === 'hb') return;                      // un latido atrasado no sirve
+        if (intento === 4) return console.warn(`[supabase] no se pudo enviar «${m.t}»`, e);
+        await new Promise((done) => setTimeout(done, 500 * 2 ** intento * (0.5 + Math.random() / 2)));
+      }
+    }
+  }
+  const post = (m: any) => {
+    const n = destino(rol, m.t);
+    if (rol === 'host') return void canales.get(n)!.send({ type: 'broadcast', event: 'm', payload: m });
+    filas.set(n, (filas.get(n) ?? Promise.resolve()).then(() => entregar(n, m)));   // en fila: no se adelantan entre sí
+  };
   return {
     up,
     reset: () => void reset(),
     ping: () => up() ? answers(waiting, () => { if (!c.realtime.pendingHeartbeatRef) void c.realtime.sendHeartbeat(); }) : Promise.resolve(false),
-    post: (m) => void ch!.send({ type: 'broadcast', event: 'm', payload: m }),
+    post,
   };
 }
 
 /** Retraso para no hablar todos a la vez al reconectar: en Supabase cada mensaje cuenta una vez por pantalla. */
-export const spread = () => (IS_LOCAL ? 0 : Math.random() * 5000);
+export const spread = () => (AHORRO ? Math.random() * 5000 : 0);
 
-/** Canal de mensajes de la sala (Supabase Realtime broadcast, o WebSocket local). Se recupera solo. */
-export async function openChannel(code: string, aviso?: Aviso): Promise<Net> {
+/** Mensajes de la sala (Supabase Realtime broadcast, o WebSocket local). Se recupera solo. */
+export async function openChannel(code: string, rol: Rol, aviso?: Aviso): Promise<Net> {
   const id = await insist(whoAmI, aviso);
   const subs: Deliver[] = [], stat: Status[] = [];
   let outbox: any[] = [];                              // lo que se quiso enviar sin conexión
@@ -169,7 +221,7 @@ export async function openChannel(code: string, aviso?: Aviso): Promise<Net> {
     stat.forEach((f) => f(ok));
     if (ok) outbox.splice(0).forEach((m) => link.post(m));
   };
-  const link = (IS_LOCAL ? localLink : cloudLink)(code, (m) => subs.forEach((f) => f(m)), status);
+  const link = (IS_LOCAL ? localLink : cloudLink)(code, rol, (m) => subs.forEach((f) => f(m)), status);
   const send = (m: any) => {
     if (link.up()) return link.post(m);
     if (m.t === 'hb') return;                          // un latido atrasado no sirve

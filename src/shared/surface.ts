@@ -19,7 +19,7 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
   $('span', root).textContent = code;
   $<HTMLAnchorElement>('a', root).href = changeRoom.href;
   const say = (text: string) => { const message = root.querySelector('[role=status]'); if (message) message.textContent = text; };
-  const net = await openChannel(code, (fallo, s) => say(`${fallo.message} Lo intentamos de nuevo solos en ${s} s; no hace falta recargar.`));
+  const net = await openChannel(code, role, (fallo, s) => say(`${fallo.message} Lo intentamos de nuevo solos en ${s} s; no hace falta recargar.`));
   say('Esperando la partida…');
   const waiting = window.setTimeout(() => say('La consola aún no responde. Comprueba el código y que el anfitrión tenga la sala abierta. La conexión seguirá intentando entrar.'), 6000);
   let pub: Pub | null = null, offset = 0, local: Record<string, any> = {}, lastKey = '', lastGame = '', lastRk = -1, lastTrans = '', rendering = false, drawnRound = '', states = 0;
@@ -66,6 +66,8 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
     } finally { rendering = false; }
   }
   function apply(p: Pub) {
+    // La TV de la laptop recibe el estado por dos caminos y el de la red llega más tarde: no retroceder.
+    if (pub && p.now < pub.now && pub.now - p.now < 5000) return;
     clearTimeout(waiting);
     states++;
     pub = p; offset = p.now - Date.now();
