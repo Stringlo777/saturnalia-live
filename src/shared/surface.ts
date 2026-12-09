@@ -1,7 +1,7 @@
 // Motor de pantalla compartido por la TV y los celulares: recibe el estado de la consola y dibuja el juego activo.
 import { BY_ID } from '../games';
 import type { View } from '../games/types';
-import { openChannel } from './net';
+import { openChannel, spread } from './net';
 import { audioReady, sfx } from './audio';
 import { confetti, fireworks, inTransition, runTransition, stopFireworks, stopTransition, TRANS_MS } from './fx';
 import { $ } from './util';
@@ -18,12 +18,11 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
   root.innerHTML = '<div class="card"><h2>Conectando a la sala <span></span></h2><p role="status">Esperando la partida…</p><a>Escribir otro código</a></div>';
   $('span', root).textContent = code;
   $<HTMLAnchorElement>('a', root).href = changeRoom.href;
-  const waiting = window.setTimeout(() => {
-    const message = root.querySelector('[role=status]');
-    if (message) message.textContent = 'La consola aún no responde. Comprueba el código y que el anfitrión tenga la sala abierta. La conexión seguirá intentando entrar.';
-  }, 6000);
-  const net = await openChannel(code);
-  let pub: Pub | null = null, offset = 0, local: Record<string, any> = {}, lastKey = '', lastGame = '', lastRk = -1, lastTrans = '', rendering = false, drawnRound = '';
+  const say = (text: string) => { const message = root.querySelector('[role=status]'); if (message) message.textContent = text; };
+  const net = await openChannel(code, (fallo, s) => say(`${fallo.message} Lo intentamos de nuevo solos en ${s} s; no hace falta recargar.`));
+  say('Esperando la partida…');
+  const waiting = window.setTimeout(() => say('La consola aún no responde. Comprueba el código y que el anfitrión tenga la sala abierta. La conexión seguirá intentando entrar.'), 6000);
+  let pub: Pub | null = null, offset = 0, local: Record<string, any> = {}, lastKey = '', lastGame = '', lastRk = -1, lastTrans = '', rendering = false, drawnRound = '', states = 0;
   const now = () => Date.now() + offset;
   startAmbient(role); keepAwake(); if (role === 'tv') tvKiosk(); const conn = connBanner(); const bar = role === 'tv' ? scoreBar() : null; let prevPts: number | null = null;
   let storageKey = '';
@@ -68,6 +67,7 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
   }
   function apply(p: Pub) {
     clearTimeout(waiting);
+    states++;
     pub = p; offset = p.now - Date.now();
     if (p.game !== lastGame) { lastGame = p.game; stopFireworks(); lastKey = ''; root.classList.add('enter'); setTimeout(() => root.classList.remove('enter'), 1400); }
     const mine = p.players[net.id]; if (role === 'player' && mine) { if (prevPts != null && mine.p > prevPts) gainToast(mine.p - prevPts); prevPts = mine.p; }
@@ -96,7 +96,24 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
   net.onMsg(handle);
   // Segunda ventana de la consola en la misma laptop: BroadcastChannel (sin internet y sin retraso).
   if (role === 'tv' && typeof BroadcastChannel === 'function') { const bc = new BroadcastChannel('sat-tv-' + code); bc.onmessage = (e) => { if (e.data?.t) handle(e.data); }; bc.postMessage('hello'); }
-  net.onStatus((ok) => { $('#st')?.classList.toggle('on', ok); conn(ok); if (ok) send({ t: 'hello' }); });
+  // Pide el estado al conectar y repite si la consola no contesta. Al reconectar espera un rato al azar
+  // y, si el estado ya llegó porque otro celular lo pidió, no pregunta.
+  let asking = 0, connected = false;
+  const askState = (delay: number, again = 3000) => {
+    clearTimeout(asking);
+    const before = states;
+    const ask = () => {
+      if (states !== before) return;
+      send({ t: 'hello' });
+      if (again < 20_000) asking = window.setTimeout(() => { if (states === before) askState(0, again * 2); }, again);
+    };
+    if (delay) asking = window.setTimeout(ask, delay); else ask();
+  };
+  net.onStatus((ok) => {
+    $('#st')?.classList.toggle('on', ok); conn(ok);
+    if (!ok) return clearTimeout(asking);
+    askState(connected ? spread() : 0); connected = true;
+  });
 
   // Clicks de los juegos: data-s manda un mensaje, data-l además guarda la selección local.
   root.addEventListener('click', (e) => {
