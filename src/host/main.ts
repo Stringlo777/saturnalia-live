@@ -528,7 +528,8 @@ async function main() {
   }
   if (location.hash === '#announcements') requestAnimationFrame(() => $('#announcements').scrollIntoView({ block: 'start' }));
   keepAwake(); const conn = connBanner();
-  net.onStatus((ok) => { $('#st').classList.toggle('on', ok); conn(ok); });
+  // Al reconectar, reenviar el estado: si se cae la consola, los celulares no se enteran por sí solos.
+  net.onStatus((ok) => { $('#st').classList.toggle('on', ok); conn(ok); if (ok) push(); });
   // Atajos: N = siguiente juego · U = deshacer último punto (no actúan si estás escribiendo)
   document.addEventListener('keydown', (e) => { const t = e.target as HTMLElement; if (e.repeat || document.querySelector("dialog[open]") || /INPUT|SELECT|TEXTAREA/.test(t.tagName) || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key.toLowerCase() === 'n') (document.querySelector('[data-h=next]') as HTMLElement)?.click(); if (e.key.toLowerCase() === 'u') undo(); });
   $('#player-search').addEventListener('input', drawPlayers);
