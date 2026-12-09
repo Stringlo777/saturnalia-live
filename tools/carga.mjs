@@ -5,10 +5,11 @@
 //   node tools/carga.mjs --preguntas 3 --reposo 15 --sin-extras      corrida corta
 //   Opciones: --celulares 30 --preguntas 12 --reposo 30 --llegada 15 --horas 5 --puerto 5332 --sin-build --json salida.json
 //
-// Cómo cuenta Supabase un broadcast: 1 mensaje por el envío + 1 por cada cliente suscrito que lo recibe
-// (https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages). Con 30 celulares, TV y consola,
-// UN mensaje de cualquiera de ellos son 1 + 31 = 32. El servidor local reparte igual (a todos menos al que envía),
-// así que «tramas enviadas + tramas recibidas» de todos los navegadores es exactamente esa cuenta.
+// Cómo cuenta Supabase un broadcast: 1 mensaje por el envío + 1 por cada cliente suscrito al canal que lo recibe
+// (https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages). Con 30 celulares y la TV, un estado
+// de la consola son 1 + 31 = 32; una respuesta de un celular (solo la escucha la consola), 2; un trazo (consola y TV), 3.
+// El servidor local reparte por canales igual que la app en Supabase, así que «tramas enviadas + tramas recibidas»
+// de todos los navegadores es exactamente esa cuenta. La app corre con el mismo ritmo que usa contra Supabase.
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,7 +23,6 @@ const N = +arg('celulares', 30), PREGUNTAS = Math.min(12, +arg('preguntas', 12))
 const LLEGADA = +arg('llegada', 15), HORAS = +arg('horas', 5), PORT = +arg('puerto', 5332);
 // Plan gratis: https://supabase.com/docs/guides/realtime/limits y /pricing
 const LIMITE_MSG = 100, LIMITE_BYTES = 256 * 1024, CUOTA_MES = 2_000_000;
-const SUSCRIPTORES = N + 2;   // celulares + TV + consola
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,11 +39,14 @@ function observar(page, rol) {
         const s = String(payload);
         let tipo = '?';
         try { tipo = JSON.parse(s).t ?? '?'; } catch { /* no es JSON */ }
+        if (tipo.startsWith('__')) return;   // ping del modo local: en Supabase es el latido del socket, que no cuenta como mensaje
         traza.push({ at: Date.now(), dir, rol, tipo, bytes: Buffer.byteLength(s) });
       });
     }
   });
 }
+/** La app se comporta como contra Supabase (estado espaciado, lotes más largos) aunque aquí use el servidor local. */
+function ritmo() { window.SAT_RITMO_NUBE = true; }
 /** Corre dentro de cada celular: mide cuánto tarda en llegar el estado y cuánto en confirmarse una respuesta. */
 function sonda() {
   const Nativo = window.WebSocket;
@@ -103,6 +106,7 @@ try {
   browser = await chromium.launch();
   const hctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   hctx.on('page', (p) => observar(p, p.url().includes('/tv') || hctx.pages().length > 1 ? 'tv' : 'consola'));
+  await hctx.addInitScript(ritmo);
   const host = await hctx.newPage();
   await host.goto(local + '/host');
   await host.waitForFunction(() => /^[A-Z]{4}$/.test(document.querySelector('#code')?.textContent ?? ''), null, { timeout: 30_000 });
@@ -128,6 +132,7 @@ try {
       await sleep((i / N) * LLEGADA * 1000);
       const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, reducedMotion: 'reduce' });
       await ctx.addInitScript(sonda);
+      await ctx.addInitScript(ritmo);
       const page = await ctx.newPage();
       observar(page, 'cel');
       await page.goto(`${porRed}/?c=${code}`);
@@ -249,23 +254,21 @@ try {
   const sala = await host.evaluate(() => new Blob([localStorage.getItem('sat-local-state') ?? '']).size);
   console.log(`\n== Base de datos (calculado para modo Supabase) ==\nLa trivia: ~${escrituras} actualizaciones de «rooms», cada una con la sala entera (hoy ${(sala / 1024).toFixed(0)} KB). Entrar: ${N} inicios de sesión anónimos + 1 de la consola (límite por IP: 30 de golpe).`);
 
-  // Recalcula la misma traza suponiendo cambios en la app (no los aplica).
-  const soloConsola = (e) => (e.rol === 'consola' ? SUSCRIPTORES : e.tipo === 'stroke' || e.tipo === 'clear' ? 3 : 2);
-  const latidoLento = (e) => soloConsola(e) * (e.tipo === 'hb' ? 1 / 3 : 1);
-  const conPausa = (envios) => { let ultimo = -Infinity; return envios.filter((e) => { if (e.rol !== 'consola' || e.tipo !== 'state') return true; if (e.at - ultimo < 500) return false; ultimo = e.at; return true; }); };
-  console.log('\n== Qué pasaría con los arreglos (pico de mensajes en 1 s, calculado sobre la misma traza) ==');
-  console.log('A: los celulares envían solo a la consola · B: A + latido cada 30 s · C: B + estado de la consola máx. cada 500 ms');
-  const proyeccion = fases.map((f) => {
-    const envios = entre(f).filter((e) => e.dir === 'envio');
-    return { fase: f.nombre, hoy: r(pico(entre(f), 1000)), A: r(pico(envios, 1000, soloConsola)), B: r(pico(envios, 1000, latidoLento)), C: r(pico(conPausa(envios), 1000, latidoLento)) };
-  });
-  console.table(proyeccion);
+  console.log('\n== De qué está hecho el peor segundo de cada fase ==');
+  for (const f of fases) {
+    const ev = entre(f);
+    let peor = [], j = 0;
+    ev.forEach((e, i) => { while (e.at - ev[j].at >= 1000) j++; if (i - j + 1 > peor.length) peor = ev.slice(j, i + 1); });
+    const partes = {};
+    for (const e of peor) partes[e.tipo] = (partes[e.tipo] ?? 0) + 1;
+    console.log(`${f.nombre}: ${peor.length} = ${Object.entries(partes).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} ${n}`).join(' + ')}`);
+  }
 
   const excede = tabla.filter((t) => t.veredicto !== 'cabe').map((t) => t.fase);
   console.log(excede.length ? `VEREDICTO Supabase plan gratis: SE PASA de ${LIMITE_MSG} mensajes/s en: ${excede.join(', ')}.` : `VEREDICTO Supabase plan gratis: todas las fases caben en ${LIMITE_MSG} mensajes/s.`);
 
   const salida = arg('json', '');
-  if (salida) fs.writeFileSync(salida, JSON.stringify({ celulares: N, contadas, fases: tabla, retraso, proyeccion, mayorBytes: mayor, tablero75Bytes: tablero75 }, null, 2));
+  if (salida) fs.writeFileSync(salida, JSON.stringify({ celulares: N, contadas, fases: tabla, retraso, mayorBytes: mayor, tablero75Bytes: tablero75 }, null, 2));
 } finally {
   await browser?.close();
   server.kill();
