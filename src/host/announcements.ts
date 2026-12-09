@@ -11,6 +11,8 @@ function kind(label: string): Kind {
   if (/virtual|noise-cancelling|cable (input|output)|voicemeeter|steam streaming/i.test(label)) return 'virtual';
   return 'other';
 }
+/** Windows antepone «2- » al nombre si el mismo aparato entra por otro puerto USB. */
+const plain = (label: string) => label.replace(/\(\d+- /, '(');
 /** «default» y «communications» son atajos de Windows: apuntan a un equipo que puede cambiar. */
 const isAlias = (id: string) => id === 'default' || id === 'communications';
 
@@ -18,7 +20,7 @@ const isAlias = (id: string) => id === 'default' || id === 'communications';
 function choose(devices: MediaDeviceInfo[], want: Kind, avoid: Kind[], saved: Pick) {
   const real = devices.filter(d => !isAlias(d.deviceId));
   return devices.find(d => d.deviceId === saved.id) ??
-    (saved.label ? real.find(d => d.label === saved.label) : undefined) ??
+    (saved.label ? real.find(d => plain(d.label) === plain(saved.label)) : undefined) ??
     real.find(d => kind(d.label) === want) ??
     [...devices.slice(0, 1), ...real].find(d => !avoid.includes(kind(d.label))) ??
     devices[0];
@@ -144,7 +146,7 @@ export function setupAnnouncements() {
     retry = window.setInterval(() => void tryReconnect(), 2000);
   }
   const present = (devices: MediaDeviceInfo[], type: MediaDeviceKind, pick: Pick) => !pick.id || devices.some(d =>
-    d.kind === type && (isAlias(pick.id) ? d.deviceId === pick.id && d.label === pick.label : d.deviceId === pick.id || d.label === pick.label));
+    d.kind === type && (isAlias(pick.id) ? d.deviceId === pick.id && d.label === pick.label : d.deviceId === pick.id || plain(d.label) === plain(pick.label)));
   async function tryReconnect() {
     const target = waiting, current = generation;
     if (!target) return;

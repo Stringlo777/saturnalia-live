@@ -11,12 +11,11 @@ use cpal::{
     traits::{DeviceTrait, HostTrait},
     Device, Stream,
 };
-use devices::Kind;
+use devices::{Kind, Present};
 use native_windows_gui as nwg;
 use settings::{Settings, VOLUMES};
 use std::{
     cell::RefCell,
-    collections::HashMap,
     error::Error,
     path::PathBuf,
     rc::Rc,
@@ -43,14 +42,17 @@ const SPEED: usize = 6;
 struct Devices {
     inputs: Vec<(String, Device)>,
     outputs: Vec<(String, Device)>,
-    buses: HashMap<String, String>,
+    /// Foto rápida de Windows tomada junto con la lista, para notar cambios.
+    seen: Present,
 }
 impl Devices {
     fn scan() -> Result<Self, String> {
         let host = cpal::default_host();
         let failed = |e: cpal::DevicesError| audio::explain(&e.to_string());
         let named = |d: Device| d.name().ok().map(|n| (n, d));
+        let seen = devices::present().unwrap_or_default();
         Ok(Self {
+            seen,
             inputs: host
                 .input_devices()
                 .map_err(failed)?
@@ -61,22 +63,13 @@ impl Devices {
                 .map_err(failed)?
                 .filter_map(named)
                 .collect(),
-            buses: devices::buses(),
         })
     }
     fn names(list: &[(String, Device)]) -> Vec<String> {
         list.iter().map(|(n, _)| n.clone()).collect()
     }
-    fn same(&self, other: &Self) -> bool {
-        Self::names(&self.inputs) == Self::names(&other.inputs)
-            && Self::names(&self.outputs) == Self::names(&other.outputs)
-    }
-    fn has(&self, input: &str, output: Option<&str>) -> bool {
-        self.inputs.iter().any(|(n, _)| n == input)
-            && output.is_none_or(|o| self.outputs.iter().any(|(n, _)| n == o))
-    }
     fn kind(&self, name: &str) -> Kind {
-        devices::classify(name, self.buses.get(name).map(String::as_str))
+        devices::classify(name, self.seen.buses.get(name).map(String::as_str))
     }
 }
 
@@ -252,14 +245,14 @@ impl Ui {
     fn show_devices(&self, state: &State) {
         let d = &state.devices;
         let inputs = Devices::names(&d.inputs);
-        let mic = devices::pick(&inputs, &d.buses, state.settings.input.as_deref(), true);
+        let mic = devices::pick(&inputs, &d.seen.buses, state.settings.input.as_deref(), true);
         self.controls[MIC].set_collection(inputs);
         self.controls[MIC].set_selection(mic);
         let mut outputs = Devices::names(&d.outputs);
         let out = if state.settings.output.as_deref() == Some(NO_MONITOR) {
             Some(outputs.len())
         } else {
-            devices::pick(&outputs, &d.buses, state.settings.output.as_deref(), false)
+            devices::pick(&outputs, &d.seen.buses, state.settings.output.as_deref(), false)
                 .or(Some(outputs.len()))
         };
         outputs.push(NO_MONITOR.into());
@@ -429,11 +422,11 @@ impl Ui {
             String::new()
         };
         let (input, output) = state.route.clone();
-        let missing = match Devices::scan() {
-            Ok(now) if !now.inputs.iter().any(|(n, _)| *n == input) => {
+        let missing = match devices::present() {
+            Some(now) if !now.inputs.contains(&input) => {
                 format!("Se desconectó el micrófono «{input}».")
             }
-            Ok(now) if !now.has(&input, output.as_deref()) => format!(
+            Some(now) if !now.has(&input, output.as_deref()) => format!(
                 "Se desconectó la bocina «{}».",
                 output.as_deref().unwrap_or_default()
             ),
@@ -454,7 +447,7 @@ impl Ui {
 
     /// Cada segundo y medio: notar lo que se conectó o desconectó.
     fn poll(&self, state: &mut State) {
-        let Ok(now) = Devices::scan() else {
+        let Some(now) = devices::present() else {
             return;
         };
         if state.active.is_some() {
@@ -464,13 +457,24 @@ impl Ui {
             }
             return;
         }
-        let changed = !now.same(&state.devices);
-        state.devices = now;
-        if let Some(w) = &state.waiting {
-            let (input, output) = (w.input.clone(), w.output.clone());
-            if !state.devices.has(&input, Some(&output)) {
+        let changed = now != state.devices.seen;
+        // Los nombres con los que volvió lo que estábamos esperando.
+        let returned = state.waiting.as_ref().and_then(|w| {
+            let input = devices::find(&now.inputs, &w.input)?;
+            let output = devices::find(&now.outputs, &w.output)?;
+            Some((now.inputs[input].clone(), now.outputs[output].clone()))
+        });
+        if !changed && returned.is_none() {
+            return;
+        }
+        let Ok(devices) = Devices::scan() else {
+            return;
+        };
+        state.devices = devices;
+        if state.waiting.is_some() {
+            let Some((input, output)) = returned else {
                 return;
-            }
+            };
             match self.open(state, &input, Some(&output), false) {
                 Ok(()) => {
                     state.waiting = None;
@@ -484,7 +488,7 @@ impl Ui {
                     .status
                     .set_text(&format!("Ya lo veo, pero aún no responde. {e}")),
             }
-        } else if changed && state.rendering.is_none() {
+        } else if state.rendering.is_none() {
             self.show_devices(state);
             self.status
                 .set_text("Cambió el equipo conectado. Revisa micrófono y bocina.");

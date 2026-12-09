@@ -366,10 +366,19 @@ mod tests {
     #[ignore]
     fn hardware_opens_every_input_against_the_default_output() {
         let host = cpal::default_host();
-        let buses = crate::devices::buses();
+        // La aplicación revisa esto cada 1.5 s en el hilo de la ventana: tiene que ser rápido.
+        let clock = Instant::now();
+        let seen = crate::devices::present().unwrap();
+        println!("Revisar dispositivos: {:?}", clock.elapsed());
+        assert!(clock.elapsed() < Duration::from_millis(50));
+        let buses = seen.buses;
         let outputs: Vec<_> = host.output_devices().unwrap().collect();
         let inputs: Vec<_> = host.input_devices().unwrap().collect();
         let names = |list: &[Device]| list.iter().map(|d| d.name().unwrap()).collect::<Vec<_>>();
+        // Las dos listas tienen que llamar igual a cada dispositivo.
+        for (cpal, windows) in [(names(&inputs), seen.inputs), (names(&outputs), seen.outputs)] {
+            assert!(cpal.iter().all(|n| windows.contains(n)), "{cpal:?} / {windows:?}");
+        }
         for (title, list, input) in [("Entradas", &inputs, true), ("Salidas", &outputs, false)] {
             println!("{title}:");
             let chosen = crate::devices::pick(&names(list), &buses, None, input);

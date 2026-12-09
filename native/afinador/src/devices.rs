@@ -79,6 +79,25 @@ fn output_score(kind: Kind, name: &str) -> u8 {
     }
 }
 
+/// Windows antepone «2- » al nombre si el mismo aparato entra por otro puerto USB.
+fn plain(name: &str) -> String {
+    if let Some((head, tail)) = name.split_once('(') {
+        let rest = tail.trim_start_matches(|c: char| c.is_ascii_digit());
+        if let Some(rest) = rest.strip_prefix("- ").filter(|_| rest.len() < tail.len()) {
+            return format!("{head}({rest}");
+        }
+    }
+    name.to_owned()
+}
+
+/// El mismo aparato en la lista, aunque Windows le haya cambiado el número.
+pub fn find(names: &[String], wanted: &str) -> Option<usize> {
+    names
+        .iter()
+        .position(|n| n == wanted)
+        .or_else(|| names.iter().position(|n| plain(n) == plain(wanted)))
+}
+
 /// Índice del dispositivo a preseleccionar. `buses` relaciona nombre → enumerador.
 pub fn pick(
     names: &[String],
@@ -86,7 +105,7 @@ pub fn pick(
     remembered: Option<&str>,
     input: bool,
 ) -> Option<usize> {
-    if let Some(i) = remembered.and_then(|r| names.iter().position(|n| n == r)) {
+    if let Some(i) = remembered.and_then(|r| find(names, r)) {
         return Some(i);
     }
     let score = |name: &String| {
@@ -102,16 +121,33 @@ pub fn pick(
     (0..names.len()).rev().max_by_key(|&i| score(&names[i]))
 }
 
-/// Nombre → enumerador de cada dispositivo activo. Si Windows no responde, queda vacío
-/// y la detección usa solo los nombres.
-pub fn buses() -> HashMap<String, String> {
-    read_buses().unwrap_or_default()
+/// Lo que Windows tiene conectado ahora mismo. Tarda milisegundos; la lista de cpal,
+/// que además prueba formatos, tarda cientos y solo se pide cuando esto cambia.
+#[derive(Default, PartialEq)]
+pub struct Present {
+    pub inputs: Vec<String>,
+    pub outputs: Vec<String>,
+    /// Nombre → enumerador.
+    pub buses: HashMap<String, String>,
+}
+impl Present {
+    pub fn has(&self, input: &str, output: Option<&str>) -> bool {
+        self.inputs.iter().any(|n| n == input)
+            && output.is_none_or(|o| self.outputs.iter().any(|n| n == o))
+    }
 }
 
-fn read_buses() -> windows::core::Result<HashMap<String, String>> {
+/// `None` si Windows no responde; entonces la detección usa solo los nombres.
+pub fn present() -> Option<Present> {
+    read_present().ok()
+}
+
+fn read_present() -> windows::core::Result<Present> {
     use windows::core::GUID;
     use windows::Win32::{
-        Media::Audio::{eAll, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE},
+        Media::Audio::{
+            eCapture, eRender, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+        },
         System::{
             Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_APARTMENTTHREADED, STGM_READ},
             Variant::VT_LPWSTR,
@@ -142,13 +178,23 @@ fn read_buses() -> windows::core::Result<HashMap<String, String>> {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-        let devices = enumerator.EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE)?;
-        let mut found = HashMap::new();
-        for i in 0..devices.GetCount()? {
-            let store = devices.Item(i)?.OpenPropertyStore(STGM_READ)?;
-            // 14 = nombre visible, 24 = enumerador.
-            if let (Some(name), Some(bus)) = (text(&store, 14), text(&store, 24)) {
-                found.insert(name, bus);
+        let mut found = Present::default();
+        for flow in [eCapture, eRender] {
+            let devices = enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
+            for i in 0..devices.GetCount()? {
+                let store = devices.Item(i)?.OpenPropertyStore(STGM_READ)?;
+                // 14 = nombre visible, 24 = enumerador.
+                let Some(name) = text(&store, 14) else {
+                    continue;
+                };
+                if let Some(bus) = text(&store, 24) {
+                    found.buses.insert(name.clone(), bus);
+                }
+                if flow == eCapture {
+                    found.inputs.push(name);
+                } else {
+                    found.outputs.push(name);
+                }
             }
         }
         Ok(found)
@@ -214,6 +260,16 @@ mod tests {
             "Speakers (Realtek(R) Audio)",
         ]);
         assert_eq!(pick(&outputs, &HashMap::new(), None, false), Some(2));
+    }
+
+    #[test]
+    fn recognises_the_receiver_after_moving_it_to_another_usb_port() {
+        let now = names(&["Microphone Array (Realtek(R) Audio)", "Microphone (2- Wireless Microphone)"]);
+        assert_eq!(find(&now, "Microphone (Wireless Microphone)"), Some(1));
+        assert_eq!(find(&now, "Microphone (3- Wireless Microphone)"), Some(1));
+        assert_eq!(find(&now, "Microphone (Otro)"), None);
+        assert_eq!(plain("1 - LG TV (AMD)"), "1 - LG TV (AMD)");
+        assert_eq!(plain("Altavoces (JBL Flip - 5)"), "Altavoces (JBL Flip - 5)");
     }
 
     #[test]
