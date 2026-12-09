@@ -185,6 +185,15 @@ test.describe('errores durante la fiesta', () => {
     await expect(score(page)).toHaveText('13');
   });
 
+  test('un bono no se pierde si la lista se redibuja a mitad del toque', async ({ page }) => {
+    await openWith(page, 'lobby', {});
+    await page.locator('[data-h=plus]').hover();
+    await page.mouse.down();
+    await page.waitForTimeout(5500); // la lista de jugadores se redibuja sola cada 5 s
+    await page.mouse.up();
+    await expect(score(page)).toHaveText('13');
+  });
+
   test('borrar puntos, jugadores o la sala pide dos toques separados', async ({ page }) => {
     await openWith(page, 'lobby', {});
     for (const action of ['[data-a=resetPts]', '[data-a=clearPlayers]', '[data-h=newroom]']) {

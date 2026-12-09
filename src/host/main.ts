@@ -275,7 +275,8 @@ async function main() {
   const hm = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(Math.round(mins) % 60).padStart(2, '0')}`;
   const startMins = () => { const [h, m] = ($('#t0') as HTMLInputElement).value.split(':').map(Number); return (h || 0) * 60 + (m || 0); };
   let pressingControl = false, panelPending = false, lastPanel = '';
-  $('#cur').addEventListener('pointerdown', () => { pressingControl = true; });
+  // Redibujar entre «presionar» y «soltar» cambia el botón y el toque se pierde (p. ej. un bono que nunca se suma).
+  for (const area of ['#cur', '#queue', '#plist', '#ledger', '#older-ledger']) $(area).addEventListener('pointerdown', () => { pressingControl = true; });
   const releaseControl = () => {
     pressingControl = false;
     if (panelPending) setTimeout(drawPanel, 0);
@@ -375,6 +376,7 @@ async function main() {
     push();
   }
   function drawPlayers() {
+    if (pressingControl) { panelPending = true; return; }
     const ids = ranked(); $('#cnt').textContent = `(${ids.length})`;
     const query = norm(($('#player-search') as HTMLInputElement).value);
     $('#plist').innerHTML = ids.map((id, i) => { const p = room.players[id], on = !!p.seat || now() - (seen[id] ?? 0) < 30000;
