@@ -1,6 +1,6 @@
 import { roomCode, roomEntry } from '../shared/room-entry';
 import { startSurface } from '../shared/surface';
-import { AS, playerJoin, whoAmI } from '../shared/net';
+import { AS, insist, playerJoin, spread } from '../shared/net';
 import { $, CATAGE, CATC, CATS, esc } from '../shared/util';
 
 const code = roomCode();
@@ -32,17 +32,24 @@ function joinForm() {
 }
 async function start() {
   main.innerHTML = '<div class="huge pop">Conectando…</div>';
-  try { await whoAmI(); } catch (e) {
+  let found: boolean;
+  try {
+    // Sin red o con demasiada gente entrando a la vez (error 429): se reintenta solo.
+    found = await insist(() => playerJoin(code, me!.name, me!.cat), (fallo, s) => {
+      main.innerHTML = `<div class="card" role="status"><h2>Ya casi entras, ${esc(me!.name)}</h2><p>${esc(fallo.message)}</p><p>No recargues ni vuelvas a escribir tu nombre: lo intentamos otra vez solos en ${s} s.</p></div>`;
+    });
+  } catch (e) {
     main.innerHTML = `<div class="card"><h2>No se pudo entrar</h2><p>${esc((e as Error).message)}</p><button class="pri" id="join-retry">Volver a intentar</button></div>`;
     $('#join-retry').onclick = () => void start();
     return;
   }
-  if (!(await playerJoin(code, me!.name, me!.cat))) {
+  if (!found) {
     main.innerHTML = '<div class="card"><h2>No se pudo entrar a la sala</h2><p>Comprueba el código y la conexión.</p><button id="join-retry" class="pri">Reintentar</button><button id="join-code">Escribir otro código</button></div>';
     $('#join-retry').onclick = connect;
     $('#join-code').onclick = () => roomEntry(main);
     return;
   }
+  let soon = 0;
   const s = await startSurface('player', code, (p) => {
     const mine = p.players[s.net.id];
     if (mine && (mine.n !== me!.name || mine.c !== me!.cat)) {
@@ -51,11 +58,18 @@ async function start() {
     }
     $('#me').innerHTML = `<span class="pill" style="background:${CATC[me!.cat]}">${esc(me!.cat)}</span>${esc(me!.name)}`;
     $('#sc').textContent = mine ? `Campeonato · ${mine.p} pts · #${p.top.indexOf(s.net.id) + 1}` : '';
-    if (!mine) join();                                  // la consola no nos conoce (se reinició): volver a entrar
+    if (!mine) joinSoon();                              // la consola no nos conoce (se reinició): volver a entrar
+    else { clearTimeout(soon); soon = 0; }              // ya nos tiene: no hace falta volver a pedirlo
   });
-  let lastJoin = 0;
+  let lastJoin = 0, connected = false;
   const join = () => { if (Date.now() - lastJoin > 2000) { lastJoin = Date.now(); s.net.send({ t: 'join', from: s.net.id, name: me!.name, cat: me!.cat, seat: AS.startsWith('seat-') ? AS : undefined }); } };
-  s.net.onStatus((ok) => ok && join());
+  // En Supabase se reparten en 0–5 s para que 30 celulares no entren de golpe (en local es inmediato).
+  const joinSoon = () => { soon ||= window.setTimeout(() => { soon = 0; join(); }, spread()); };
+  s.net.onStatus((ok) => {
+    if (!ok) return;
+    if (connected) joinSoon(); else join();
+    connected = true;
+  });
   join();
   setInterval(() => s.net.send({ t: 'hb', from: s.net.id }), 10000);
 }
