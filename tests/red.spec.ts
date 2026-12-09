@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 const lan = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(i.address))?.address;
 test.skip(!lan, 'esta máquina no tiene IP de red local');
 
-const PORT = 5199;
+const PORT = Number(process.env.PW_PORT || 5199);
 test('el servidor dice sus IP (/__net)', async ({ request }) => {
   const j = await (await request.get(`http://localhost:${PORT}/__net`)).json();
   expect(j.ips.map((x: any) => x.ip)).toContain(lan);

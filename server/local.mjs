@@ -32,9 +32,24 @@ wss.on('connection', (ws, req) => {
   const room = new URL(req.url, 'http://x').searchParams.get('room') || 'x';
   if (!rooms.has(room)) rooms.set(room, new Set());
   const set = rooms.get(room); set.add(ws);
-  ws.on('message', (data, isBinary) => { for (const c of set) if (c !== ws && c.readyState === 1) c.send(data, { binary: isBinary }); });
+  ws.alive = true;
+  ws.on('pong', () => { ws.alive = true; });
+  ws.on('error', () => {});                          // sin esto, una trama mal formada tumba el servidor entero
+  ws.on('message', (data, isBinary) => {
+    ws.alive = true;
+    // El celular pregunta si la conexión sigue viva: se le contesta solo a él.
+    if (!isBinary && data.length < 20 && String(data) === '{"t":"__ping"}') return ws.send('{"t":"__pong"}');
+    for (const c of set) if (c !== ws && c.readyState === 1) c.send(data, { binary: isBinary });
+  });
   ws.on('close', () => set.delete(ws));
 });
+// Quita las conexiones muertas (un celular que se fue sin despedirse).
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.alive) ws.terminate();
+    else { ws.alive = false; ws.ping(); }
+  }
+}, 30_000);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n🎄 Saturnalia Live · modo local (sin internet)\n');
