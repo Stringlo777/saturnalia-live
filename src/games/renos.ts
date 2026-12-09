@@ -1,9 +1,12 @@
 import { esc } from '../shared/util';
 import { sfx } from '../shared/audio';
+import { AHORRO } from '../shared/net';
 import { btn, cd, sorted } from './helpers';
 import type { Game } from './types';
 
 const GOAL = 60, SECS = 45000, PTS = [600, 450, 350, 250, 200, 150, 100];
+/** Cada cuánto manda un celular sus toques. En Supabase se juntan en paquetes de 2.5–3 s para no pasar el límite. */
+const lote = () => (AHORRO ? 2500 + Math.random() * 500 : 500);
 function end(c: any, g: any) {
   if (g.ph !== 'run') return;
   g.ph = 'end';
@@ -40,8 +43,9 @@ export const renos: Game = {
   },
   live(root, g, v) {
     root.querySelectorAll<HTMLElement>('.lane').forEach((l) => {
-      const p = (g.prog[l.dataset.id!] || 0) / GOAL;
-      (l.querySelector('.rd') as HTMLElement).style.left = `calc(${p} * (100% - 190px) + 120px)`;
+      const p = (g.prog[l.dataset.id!] || 0) / GOAL, rd = l.querySelector('.rd') as HTMLElement;
+      if (AHORRO) rd.style.transition = 'left 2.8s linear';   // el avance llega por tramos: el reno sigue corriendo entre uno y otro
+      rd.style.left = `calc(${p} * (100% - 190px) + 120px)`;
       l.classList.toggle('fin', g.fin.includes(l.dataset.id));
     });
     const me = root.querySelector('#myprog') as HTMLElement | null; if (me) me.textContent = `${Math.round(((g.prog[v.me] || 0) / GOAL) * 100)}%`;
@@ -53,19 +57,30 @@ export const renos: Game = {
   },
   mount(root, g, v) {
     const b = root.querySelector('#tap') as HTMLElement | null; if (!b) return;
-    let n = Math.max(v.local.taps || 0, g.prog[v.me] || 0), sent = g.prog[v.me] || 0;
+    let n = Math.max(v.local.taps || 0, g.prog[v.me] || 0);
     const paint = () => {
       (root.querySelector('#cnt') as HTMLElement).textContent = String(n);
       (root.querySelector('#bar') as HTMLElement).style.width = `${(n / GOAL) * 100}%`;
     };
     paint();
+    // Turno y último envío se guardan en `local`: la pantalla se vuelve a montar cada vez que alguien llega a la meta.
+    const send = () => { if (n <= Math.max(v.local.sent || 0, g.prog[v.me] || 0)) return; v.local.sent = n; v.saveLocal(); v.send({ t: 'taps', v: n }); };
     b.onpointerdown = (e) => {
       e.preventDefault(); if (n >= GOAL) return; n++; navigator.vibrate?.(8);
       v.local.taps = n; v.saveLocal(); paint();
       if (n % 5 === 0) sfx.tone(600 + n * 6, .05, 'square', .06);
+      if (n === GOAL) send();                          // la llegada no espera: decide los lugares
     };
-    // lotes cada 500 ms: protege el límite de mensajes de Supabase Realtime
-    const t = window.setInterval(() => { if (!document.body.contains(b)) return clearInterval(t); if (n !== sent) { sent = n; v.send({ t: 'taps', v: n }); } }, 500);
+    v.local.next ??= v.now() + Math.random() * lote();   // cada celular en su momento, no los 30 a la vez
+    const lastCall = g.ends - 700 - Math.random() * 600;   // y lo último, justo antes de que acabe el tiempo
+    const t = window.setInterval(() => {
+      if (!document.body.contains(b)) return clearInterval(t);
+      const closing = !v.local.closed && v.now() >= lastCall;
+      if (!closing && v.now() < v.local.next) return;
+      if (closing) v.local.closed = true;
+      v.local.next = v.now() + lote();
+      send();
+    }, 100);
   },
 };
 void sorted;
