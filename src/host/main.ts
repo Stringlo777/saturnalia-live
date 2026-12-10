@@ -301,6 +301,12 @@ async function main() {
   window.addEventListener('pointerup', releaseControl);
   window.addEventListener('pointercancel', releaseControl);
   window.addEventListener('blur', releaseControl);
+  /** Un valor repuesto por código no dispara `change` al salir del campo (en Safari lo escrito se perdía): se dispara aquí. */
+  function commitOnBlur(el: HTMLInputElement) {
+    const done = new AbortController(), { signal } = done;
+    el.addEventListener('change', () => done.abort(), { signal });   // si siguió escribiendo, el navegador ya avisa solo
+    el.addEventListener('blur', () => { done.abort(); el.dispatchEvent(new Event('change', { bubbles: true })); }, { signal });
+  }
   function drawPanel() {
     const nextButton = $<HTMLButtonElement>('#nextBtn');
     nextButton.disabled = !room.queue.length || !!(room.trans && room.trans.until > now());
@@ -337,6 +343,7 @@ async function main() {
       el?.focus({ preventScroll: true });
       if (editing && el instanceof HTMLInputElement) {
         el.value = keepVal;
+        commitOnBlur(el);
         if (el.type === 'text') el.setSelectionRange(keepSel, keepSel);
       }
     }

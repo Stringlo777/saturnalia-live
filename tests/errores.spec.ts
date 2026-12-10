@@ -210,6 +210,29 @@ test.describe('errores durante la fiesta', () => {
     await expect(score(page)).toHaveText('13');
   });
 
+  test('una marca borrada o escrita no se pierde si la consola se redibuja antes de salir del campo', async ({ page }) => {
+    await openWith(page, 'g08', { edition: 1, marks: { p1: 9 }, order: [], out: [], alive: [] });
+    const mark = page.locator('#cur input[data-a="m:p1"]');
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('sat-local-state')!).g.marks.p1 ?? null);
+    /** Entra otra persona: la consola vuelve a dibujar las marcas mientras el campo sigue enfocado. */
+    const joins = async (id: string) => {
+      await page.evaluate((id) => new Promise<void>((done) => {
+        const ws = new WebSocket(`ws://${location.host}/ws?room=TEST&sub=down`);
+        ws.onopen = () => { ws.send(JSON.stringify({ t: 'join', from: id, name: id, cat: 'Adultos', _ch: 'up' })); ws.close(); done(); };
+      }), id);
+      await expect(page.locator(`#cur input[data-a="m:${id}"]`)).toBeVisible();
+    };
+    await expect(page.locator('#st')).toHaveClass(/on/);
+    await mark.fill('');
+    await joins('Beto');
+    await mark.blur();
+    await expect.poll(saved).toBeNull();
+    await mark.fill('7');
+    await joins('Caro');
+    await mark.blur();
+    await expect.poll(saved).toBe(7);
+  });
+
   test('borrar puntos, jugadores o la sala pide dos toques separados', async ({ page }) => {
     await openWith(page, 'lobby', {});
     for (const action of ['[data-a=resetPts]', '[data-a=clearPlayers]', '[data-h=newroom]']) {
