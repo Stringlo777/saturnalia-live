@@ -117,3 +117,108 @@ test('anuncios: prepara el equipo, prueba la salida y silencia al soltar o desco
     await page.waitForFunction(() => (window as any).lateTrack.readyState === 'ended');
   } finally { await browser.close(); }
 });
+
+test('anuncios: elige Lark y bocina Bluetooth, vuelve solo al reconectar y recuerda la elección', async ({ baseURL }) => {
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  try {
+    const page = await browser.newPage({ permissions: ['microphone'], viewport: { width: 390, height: 900 } });
+    // Los dispositivos falsos de Chromium con los nombres que da Windows en la noche real.
+    await page.addInitScript(() => {
+      const media = navigator.mediaDevices, list = media.enumerateDevices.bind(media);
+      const names: Record<string, string[]> = {
+        audioinput: ['Predeterminado - Micrófono (Realtek(R) Audio)', 'Micrófono (Realtek(R) Audio)', 'Micrófono (Wireless Microphone) (3547:0003)'],
+        audiooutput: ['Predeterminado - Altavoces (Realtek(R) Audio)', 'Auriculares (Bocina Sala Hands-Free AG Audio) (Bluetooth)', 'Altavoces (Bocina Sala) (Bluetooth)'],
+      };
+      media.enumerateDevices = async () => {
+        const seen: Record<string, number> = {};
+        const gone: string[] = JSON.parse(sessionStorage.getItem('gone') || '[]');
+        return (await list()).map(d => {
+          const i = seen[d.kind] = (seen[d.kind] ?? -1) + 1;
+          return { deviceId: d.deviceId, kind: d.kind, groupId: d.groupId, label: d.label && (names[d.kind]?.[i] ?? d.label) } as MediaDeviceInfo;
+        }).filter(d => !gone.includes(d.label));
+      };
+      const make = AudioContext.prototype.createWaveShaper;
+      AudioContext.prototype.createWaveShaper = function () { return ((window as any).limiter = make.call(this)); };
+    });
+    const unplug = (...labels: string[]) => page.evaluate(gone => sessionStorage.setItem('gone', JSON.stringify(gone)), labels);
+    const changed = () => page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+    const mic = page.locator('#audio-in option:checked'), out = page.locator('#audio-out option:checked');
+    const talk = page.locator('#audio-talk'), state = page.locator('#audio-state'), status = page.locator('#audio-status');
+    const lark = 'Micrófono (Wireless Microphone) (3547:0003)', bocina = 'Altavoces (Bocina Sala) (Bluetooth)';
+    const prepare = async () => { await page.locator('#audio-connect').click(); await expect(talk).toBeEnabled({ timeout: 20000 }); };
+
+    await page.goto((process.env.ENSAYO_URL || baseURL) + '/host#announcements');
+    await expect(page.locator('#voice-volume')).toHaveValue('40');
+    await prepare();
+    await expect(mic).toHaveText('Wireless Microphone');
+    await expect(out).toHaveText('Bocina Sala');
+    await expect(page.locator('#audio-warning')).toContainText('con un poco de retraso');
+    await expect(page.locator('#audio-warning')).toContainText('Contra el pitido');
+
+    // Aunque entre algo cuatro veces más fuerte que el máximo, a la bocina llega como mucho 0.7.
+    const loudest = await page.evaluate(async () => {
+      const ctx = new OfflineAudioContext(1, 4800, 48000);
+      const osc = ctx.createOscillator(), loud = ctx.createGain(), shaper = ctx.createWaveShaper();
+      loud.gain.value = 4; shaper.curve = (window as any).limiter.curve;
+      osc.connect(loud).connect(shaper).connect(ctx.destination); osc.start();
+      return Math.max(...Array.from((await ctx.startRendering()).getChannelData(0), Math.abs));
+    });
+    expect(loudest).toBeGreaterThan(0.6);
+    expect(loudest).toBeLessThanOrEqual(0.7);
+
+    // Enchufar o quitar algo que no se usa no interrumpe, y la lista se pone al día.
+    const options = page.locator('#audio-in option');
+    await unplug('Micrófono (Realtek(R) Audio)'); await changed();
+    await expect(options).toHaveCount(2);
+    await unplug(); await changed();
+    await expect(options).toHaveCount(3);
+    await expect(mic).toHaveText('Wireless Microphone');
+    await expect(talk).toBeEnabled();
+
+    // Se apaga la bocina a media noche: micrófono cerrado y a esperar, sin saltar a la laptop.
+    await page.locator('#voice-mode').selectOption('open');
+    await talk.click();
+    await expect(state).toHaveText('Al aire');
+    await unplug(bocina); await changed();
+    await expect(state).toHaveText('Reconectando');
+    await expect(status).toContainText('Se desconectó la bocina');
+    await expect(talk).toBeDisabled();
+    await expect(talk).toHaveAttribute('aria-pressed', 'false');
+    await unplug(); await changed();
+    await expect(talk).toBeEnabled({ timeout: 20000 });
+    await expect(status).toContainText('Reconectado');
+    await expect(talk).toHaveAttribute('aria-pressed', 'false');
+    await expect(out).toHaveText('Bocina Sala');
+
+    // El receptor vuelve sin que Windows avise: lo encuentra la revisión periódica.
+    await unplug(lark); await changed();
+    await expect(status).toContainText('Se desconectó el micrófono');
+    await unplug();
+    await expect(talk).toBeEnabled({ timeout: 20000 });
+    await expect(mic).toHaveText('Wireless Microphone');
+
+    // Se puede dejar de esperar.
+    await unplug(lark); await changed();
+    await expect(state).toHaveText('Reconectando');
+    await page.locator('#audio-stop').click();
+    await unplug(); await changed();
+    await page.waitForTimeout(2500);
+    await expect(state).toHaveText('Desconectado');
+    await expect(talk).toBeDisabled();
+
+    // Una elección a mano se recuerda; un reemplazo automático no la borra.
+    await prepare();
+    await page.locator('#audio-in').selectOption({ label: 'Realtek(R) Audio' });
+    await expect(talk).toBeEnabled({ timeout: 20000 });
+    await page.reload(); await prepare();
+    await expect(mic).toHaveText('Realtek(R) Audio');
+    await unplug('Micrófono (Realtek(R) Audio)');
+    await page.reload(); await prepare();
+    await expect(mic).toHaveText('Wireless Microphone');
+    await unplug();
+    await page.reload(); await prepare();
+    await expect(mic).toHaveText('Realtek(R) Audio');
+    await expect(page.locator('#audio-warning')).toContainText('El receptor Lark está conectado');
+    if (process.env.SAT_CAPTURA) await page.locator('#announcements').screenshot({ path: process.env.SAT_CAPTURA });
+  } finally { await browser.close(); }
+});
