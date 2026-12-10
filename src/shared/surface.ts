@@ -38,8 +38,19 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
       rerender: () => { if (pub?.rk === rk) { saveLocal(); lastKey = ''; render(); } } };
   };
 
+  // Redibujar con el dedo puesto en un botón lo reemplaza y el toque se pierde (p. ej. un voto mientras otros votan).
+  // Se espera a que suelte, salvo que ya sea otra ronda: ese toque viejo no debe contar en la nueva.
+  let pressing = 0;
+  function release() { if (!pressing) return; clearTimeout(pressing); pressing = 0; setTimeout(render, 50); }
+  root.addEventListener('pointerdown', (e) => {
+    if (!(e.target as HTMLElement).closest('[data-s]')) return;
+    clearTimeout(pressing); pressing = window.setTimeout(release, 3000);   // por si el navegador nunca avisa que soltó
+  });
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
   function render() {
-    if (!pub || rendering) return;
+    if (!pub || rendering || (pressing && drawnRound === pub.game + ':' + pub.rk)) return;
     const G = BY_ID[pub.game]; if (!G) return;
     // El telón tapa el cambio: no dibujamos el juego nuevo hasta que esté cerrado.
     if (pub.trans && pub.trans.id === pub.game && TRANS_MS - (pub.trans.until - now()) < 900) { setTimeout(render, 120); return; }

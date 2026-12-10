@@ -239,7 +239,17 @@ test('estación 16: votación del público con +2 a los más votados', async () 
   await playGame(P, 'g16');
   await act(P, 'vopen');
   await expect(P.phones[0].locator('.votes-ph button')).toHaveCount(4);
-  for (const ph of P.phones.slice(1, 4)) await ph.locator('.votes-ph button', { hasText: 'Ana' }).click();
+  const votes = P.tv.locator('.votes .brow').first().locator('i');
+  await P.phones[1].locator('.votes-ph button', { hasText: 'Ana' }).click();
+  await expect(votes).toHaveText('1');
+  // Llega un voto ajeno con el dedo ya puesto sobre el botón: ese toque no se pierde.
+  await P.phones[3].locator('.votes-ph button', { hasText: 'Ana' }).hover();
+  await P.phones[3].mouse.down();
+  await P.phones[2].locator('.votes-ph button', { hasText: 'Ana' }).click();
+  await expect(votes).toHaveText('2');
+  await P.phones[3].waitForTimeout(300);
+  await P.phones[3].mouse.up();
+  await expect(votes).toHaveText('3');
   await expect(P.tv.locator('.votes .brow').first()).toContainText('Ana');
   const close = P.host.locator('[data-a=vclose]');
   await close.hover();
