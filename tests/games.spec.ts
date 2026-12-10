@@ -159,7 +159,8 @@ test('consola: deshacer puntos, cola y CSV', async () => {
 
 
 // ---------------- Juegos de la guía v6 ----------------
-const mark = async (P: Party, i: number, v: string) => { const inp = P.host.locator('#cur input[data-a^="m:"]').nth(i); await inp.fill(v); await inp.evaluate((e) => (e as HTMLInputElement).blur()); await P.host.waitForTimeout(250); };
+// Quita el foco a lo que esté enfocado: si la consola se redibuja a medio camino, el campo ya es otro elemento.
+const mark = async (P: Party, i: number, v: string) => { await P.host.locator('#cur input[data-a^="m:"]').nth(i).fill(v); await P.host.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await P.host.waitForTimeout(250); };
 
 test('estación 08: marcas de cada quien → podio 10·7·5·3·3 en el campeonato', async () => {
   await playGame(P, 'g08');
@@ -180,15 +181,20 @@ test('puzzle: revisar una plaza al borrar una marca y corregir un duplicado', as
   for (const [i, seconds] of ['11', '12', '13', '14', '15'].entries()) await mark(P, i, seconds);
   const seats = P.host.locator('.final-picks select');
   await expect(seats).toHaveCount(4);
-  await seats.first().selectOption({ label: 'Eli' });
+  // Elegir redibuja la consola un instante después: se espera ese redibujo antes de seguir escribiendo.
+  const pick = async (name: string) => {
+    await seats.first().selectOption({ label: name });
+    await expect(seats.first().locator('option', { hasText: name })).toHaveAttribute('selected', '');
+  };
+  await pick('Eli');
   await mark(P, 4, '');
   const call = P.host.getByRole('button', { name: 'Llamar a la final' });
   await expect(call).toBeDisabled();
   await expect(P.host.locator('.final-call')).toContainText('Elige a una persona para cada plaza');
-  await seats.first().selectOption({ label: 'Beto' });
+  await pick('Beto');
   await expect(call).toBeDisabled();
   await expect(P.host.locator('.final-call')).toContainText('ocupa más de una plaza');
-  await seats.first().selectOption({ label: 'Ana' });
+  await pick('Ana');
   await mark(P, 4, '15');
   await call.click();
   await expect(P.tv.locator('.final-board .heat-names span')).toHaveText(['Ana', 'Beto', 'Caro', 'Dani']);
