@@ -2,14 +2,50 @@ import { createClient, type SupabaseClient, type RealtimeChannel } from '@supaba
 import type { Net, Room } from './types';
 import { uuid } from './util';
 
-declare global { interface Window { SAT_LOCAL?: boolean } }
+declare global { interface Window { SAT_LOCAL?: boolean; SAT_SUPABASE?: { url: string; key: string }; SAT_RITMO_NUBE?: boolean } }
 export const IS_LOCAL = !!window.SAT_LOCAL || new URLSearchParams(location.search).has('local');
+/**
+ * ¿Hay que ahorrar mensajes? El plan gratis de Supabase permite 100 por segundo y cada pantalla que recibe uno cuenta.
+ * En local no hay límite; `SAT_RITMO_NUBE` (herramienta de carga y pruebas) pide el mismo ritmo para poder medirlo.
+ */
+export const AHORRO = !IS_LOCAL || !!window.SAT_RITMO_NUBE;
 
 /** `?as=Ana` separa la identidad de cada pestaña: varios «celulares» en un mismo navegador (pruebas y video). */
 export const AS = new URLSearchParams(location.search).get('as') ?? '';
-const URL_ = import.meta.env.VITE_SUPABASE_URL as string, KEY = import.meta.env.VITE_SUPABASE_KEY as string;
+// `SAT_SUPABASE` solo lo definen las pruebas, para apuntar a un Supabase de mentira.
+const URL_ = window.SAT_SUPABASE?.url ?? import.meta.env.VITE_SUPABASE_URL as string, KEY = window.SAT_SUPABASE?.key ?? import.meta.env.VITE_SUPABASE_KEY as string;
 let sb: SupabaseClient | null = null;
 const db = () => (sb ||= createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, ...(AS ? { storageKey: `sat-auth-${AS}` } : {}) }, realtime: { params: { eventsPerSecond: 40 } } }));
+
+/** Fallo pasajero (sin red, servidor ocupado, límite de intentos): vale la pena reintentar solo. */
+export class Pasajero extends Error {
+  ocupado: boolean;
+  constructor(message: string, ocupado = false) { super(message); this.ocupado = ocupado; }
+}
+const pasajero = (status = 0) =>
+  status === 429 ? new Pasajero('Muchas personas están entrando desde esta red.', true)
+  : !status || status >= 500 ? new Pasajero('No hay conexión en este momento.')
+  : null;
+
+export type Aviso = (fallo: Pasajero, segundos: number) => void;
+/** Repite la tarea mientras el fallo sea pasajero, con espera creciente y aleatoria (para no llegar todos a la vez). */
+export async function insist<T>(task: () => Promise<T>, aviso?: Aviso): Promise<T> {
+  for (let n = 0; ; n++) {
+    try { return await task(); } catch (e) {
+      if (!(e instanceof Pasajero)) throw e;
+      const ms = Math.min(e.ocupado ? 30_000 : 5_000, 2000 * 2 ** n) * (0.5 + Math.random() / 2);
+      aviso?.(e, Math.ceil(ms / 1000));
+      await new Promise<void>((done) => {
+        const go = () => { clearTimeout(t); removeEventListener('online', go); done(); };
+        const t = setTimeout(go, ms);
+        addEventListener('online', go);
+      });
+    }
+  }
+}
+
+/** supabase-js recuerda 60 s un fallo al renovar la sesión: se olvida para reintentar en cuanto vuelva la red. */
+const retryRefresh = () => { (db().auth as unknown as { lastRefreshFailure: unknown }).lastRefreshFailure = null; };
 
 /** Identidad: sesión anónima de Supabase (RLS la usa) o un id local aleatorio. */
 export async function whoAmI(): Promise<string> {
@@ -19,39 +55,195 @@ export async function whoAmI(): Promise<string> {
     return id;
   }
   const c = db();
-  const { data } = await c.auth.getSession();
+  const { data, error } = await c.auth.getSession();
   if (data.session) return data.session.user.id;
+  // Si solo falló renovar la sesión guardada (celular recién despierto, aún sin red), no se crea otra identidad: perdería sus puntos.
+  const renovar = error && pasajero(error.status);
+  if (renovar) { retryRefresh(); throw renovar; }
   const r = await c.auth.signInAnonymously();
-  if (r.error?.status === 429) throw new Error('Muchas personas están entrando desde esta red. Espera unos minutos y vuelve a intentar con el mismo nombre.');
-  if (r.error || !r.data.user) throw new Error('No se pudo iniciar sesión anónima: ' + (r.error?.message ?? ''));
+  if (r.error) throw pasajero(r.error.status) ?? new Error('No se pudo iniciar sesión anónima: ' + r.error.message);
+  if (!r.data.user) throw new Error('No se pudo iniciar sesión anónima.');
   return r.data.user.id;
 }
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
-/** Canal de mensajes de la sala (Supabase Realtime broadcast, o WebSocket local). */
-export async function openChannel(code: string): Promise<Net> {
-  const id = await whoAmI();
-  const subs: ((m: any) => void)[] = [], stat: ((ok: boolean) => void)[] = [];
-  const net: Net = { id, code, send: () => {}, onMsg: (f) => subs.push(f), onStatus: (f) => stat.push(f) };
-  if (IS_LOCAL) {
-    let ws: WebSocket; const q: string[] = [];
-    const go = () => {
-      ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${code}`);
-      ws.onopen = () => { stat.forEach((f) => f(true)); q.splice(0).forEach((s) => ws.send(s)); };
-      ws.onmessage = (e) => { try { const m = JSON.parse(e.data); subs.forEach((f) => f(m)); } catch { /* ignorar */ } };
-      ws.onclose = () => { stat.forEach((f) => f(false)); setTimeout(go, 1500); };
+export type Rol = 'host' | 'tv' | 'player';
+/**
+ * La sala se reparte en canales para que nadie reciba (y gaste) lo que no usa:
+ * `up` lo escucha solo la consola, `down` los celulares y la TV, y `draw` (trazos) la consola y la TV.
+ */
+type Canal = 'up' | 'down' | 'draw';
+const ESCUCHA: Record<Rol, Canal[]> = { host: ['up', 'draw'], tv: ['down', 'draw'], player: ['down'] };
+const destino = (rol: Rol, tipo: string): Canal => (rol === 'host' ? 'down' : tipo === 'stroke' || tipo === 'clear' ? 'draw' : 'up');
+
+/** Conexión con la sala: el WebSocket local o los canales de Supabase Realtime. */
+interface Link {
+  up(): boolean;
+  post(m: any): void;
+  /** ¿Contesta el servidor ahora mismo? Un socket muerto puede seguir pareciendo abierto. */
+  ping(): Promise<boolean>;
+  /** Tira la conexión y abre una nueva (nunca quedan dos). */
+  reset(): void;
+}
+type Deliver = (m: any) => void;
+type Status = (ok: boolean) => void;
+
+/** Pregunta algo y espera la respuesta (quien la reciba llama a los de `waiting`). */
+const answers = (waiting: Set<() => void>, ask: () => void) => new Promise<boolean>((res) => {
+  const end = (ok: boolean) => { clearTimeout(t); waiting.delete(yes); res(ok); };
+  const yes = () => end(true);
+  const t = setTimeout(end, 2500, false);
+  waiting.add(yes);
+  ask();
+});
+
+function localLink(code: string, rol: Rol, deliver: Deliver, status: Status): Link {
+  let ws: WebSocket | undefined, retry = 0, opening = 0;
+  const waiting = new Set<() => void>();
+  const reset = () => {
+    clearTimeout(retry); clearTimeout(opening);
+    const old = ws; ws = undefined;
+    if (old) { old.close(); status(false); }
+    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${code}&sub=${ESCUCHA[rol]}`);
+    ws = s;
+    opening = window.setTimeout(reset, 4000);          // intento colgado: empezar otro
+    s.onopen = () => { if (ws !== s) return; clearTimeout(opening); status(true); };
+    s.onmessage = (e) => {
+      if (ws !== s) return;
+      waiting.forEach((f) => f());
+      try { const m = JSON.parse(e.data); if (m.t !== '__pong') deliver(m); } catch { /* ignorar */ }
     };
-    go();
-    net.send = (m) => { const s = JSON.stringify(m); if (ws?.readyState === 1) ws.send(s); else q.push(s); };
-    return net;
+    s.onclose = () => { if (ws !== s) return; ws = undefined; clearTimeout(opening); status(false); retry = window.setTimeout(reset, 800 + Math.random() * 700); };
+  };
+  const up = () => ws?.readyState === 1;
+  const ping = () => up() ? answers(waiting, () => ws!.send('{"t":"__ping"}')) : Promise.resolve(false);
+  // Si el Wi-Fi se cae sin avisar, el navegador tarda minutos en enterarse: se pregunta cada pocos segundos.
+  setInterval(async () => {
+    const s = ws;
+    if (document.visibilityState === 'hidden' || !up()) return;
+    if (!(await ping()) && ws === s) reset();
+  }, 3500);
+  reset();
+  return { up, ping, reset, post: (m) => ws!.send(JSON.stringify({ ...m, _ch: destino(rol, m.t) })) };
+}
+
+let sinHttpSend = false;
+/** Envía a un canal sin estar suscrito (por HTTP). Falla si el servidor no lo aceptó. */
+async function publicar(ch: RealtimeChannel, m: unknown) {
+  if (!sinHttpSend) {
+    try { await ch.httpSend('m', m, { timeout: 5000 }); return; }
+    catch (e) { if (!String(e).includes('returned 404')) throw e; sinHttpSend = true; }
   }
-  const ch: RealtimeChannel = db().channel('sat:' + code, { config: { broadcast: { self: false, ack: false } } });
-  ch.on('broadcast', { event: 'm' }, (p) => subs.forEach((f) => f(p.payload)));
-  ch.subscribe((s) => stat.forEach((f) => f(s === 'SUBSCRIBED')));
-  net.send = (m) => { void ch.send({ type: 'broadcast', event: 'm', payload: m }); };
-  return net;
+  // Servidores anteriores a httpSend(): send() en un canal sin suscribir usa el envío HTTP clásico.
+  if (await ch.send({ type: 'broadcast', event: 'm', payload: m }, { timeout: 5000 }) !== 'ok') throw new Error('No se pudo enviar');
+}
+
+function cloudLink(code: string, rol: Rol, deliver: Deliver, status: Status): Link {
+  const c = db();
+  // La consola envía por el WebSocket, así que también se une a `down` (solo ella escribe ahí: no recibe nada).
+  const unirse: Canal[] = rol === 'host' ? [...ESCUCHA.host, 'down'] : ESCUCHA[rol];
+  const canal = (n: Canal) => c.channel(`sat:${code}:${n}`, { config: { broadcast: { self: false, ack: false } } });
+  let canales = new Map<Canal, RealtimeChannel>(), joined = false, closing = false, retry = 0, tries = 0;
+  const waiting = new Set<() => void>();
+  c.realtime.onHeartbeat((s) => { if (s === 'ok') waiting.forEach((f) => f()); });
+  const open = () => {
+    const mine = new Map(unirse.map((n) => [n, canal(n)]));
+    const listos = new Set<Canal>();
+    canales = mine;
+    for (const [n, ch] of mine) {
+      ch.on('broadcast', { event: 'm' }, (p) => { if (canales === mine) deliver(p.payload); });
+      ch.subscribe((s) => {
+        if (canales !== mine) return;                  // aviso de un canal ya descartado
+        const ok = s === 'SUBSCRIBED';
+        if (ok) listos.add(n); else listos.delete(n);
+        joined = listos.size === mine.size;
+        if (joined) { clearTimeout(retry); retry = 0; tries = 0; }
+        // CHANNEL_ERROR, TIMED_OUT o CLOSED: canales nuevos (tras CLOSED la librería no lo intenta sola).
+        else if (!ok) retry ||= window.setTimeout(reset, Math.min(1500, 500 * 2 ** tries++) * (0.5 + Math.random() / 2));
+        if (joined || !ok) status(joined);
+      }, 4000);
+    }
+  };
+  const reset = async () => {
+    if (closing) return;
+    closing = true; joined = false;
+    clearTimeout(retry); retry = 0;
+    const old = [...canales.values()]; canales = new Map();
+    status(false);
+    try {
+      await c.realtime.disconnect();                   // el socket puede estar muerto aunque parezca abierto
+      await Promise.all(old.map((ch) => c.removeChannel(ch)));   // sin esto, channel() devolvería los canales viejos
+    } catch (e) { console.warn('No se pudo cerrar la conexión anterior', e); }
+    retryRefresh();                                    // si la sesión venció mientras no había red
+    closing = false;
+    open();
+  };
+  const up = () => joined && c.realtime.isConnected();
+  open();
+
+  // Celulares y TV no se suscriben a donde escriben (recibirían, y se cobraría, lo de los 30): envían por HTTP.
+  const salidas = new Map<Canal, RealtimeChannel>(), filas = new Map<Canal, Promise<void>>();
+  async function entregar(n: Canal, m: any) {
+    if (!salidas.has(n)) salidas.set(n, canal(n));
+    for (let intento = 0; ; intento++) {
+      try { return await publicar(salidas.get(n)!, m); }
+      catch (e) {
+        if (m.t === 'hb') return;                      // un latido atrasado no sirve
+        if (intento === 4) return console.warn(`[supabase] no se pudo enviar «${m.t}»`, e);
+        await new Promise((done) => setTimeout(done, 500 * 2 ** intento * (0.5 + Math.random() / 2)));
+      }
+    }
+  }
+  const post = (m: any) => {
+    const n = destino(rol, m.t);
+    if (rol === 'host') return void canales.get(n)!.send({ type: 'broadcast', event: 'm', payload: m });
+    filas.set(n, (filas.get(n) ?? Promise.resolve()).then(() => entregar(n, m)));   // en fila: no se adelantan entre sí
+  };
+  return {
+    up,
+    reset: () => void reset(),
+    ping: () => up() ? answers(waiting, () => { if (!c.realtime.pendingHeartbeatRef) void c.realtime.sendHeartbeat(); }) : Promise.resolve(false),
+    post,
+  };
+}
+
+/** Retraso para no hablar todos a la vez al reconectar: en Supabase cada mensaje cuenta una vez por pantalla. */
+export const spread = () => (AHORRO ? Math.random() * 5000 : 0);
+
+/** Mensajes de la sala (Supabase Realtime broadcast, o WebSocket local). Se recupera solo. */
+export async function openChannel(code: string, rol: Rol, aviso?: Aviso): Promise<Net> {
+  const id = await insist(whoAmI, aviso);
+  const subs: Deliver[] = [], stat: Status[] = [];
+  let outbox: any[] = [];                              // lo que se quiso enviar sin conexión
+  const status: Status = (ok) => {
+    stat.forEach((f) => f(ok));
+    if (ok) outbox.splice(0).forEach((m) => link.post(m));
+  };
+  const link = (IS_LOCAL ? localLink : cloudLink)(code, rol, (m) => subs.forEach((f) => f(m)), status);
+  const send = (m: any) => {
+    if (link.up()) return link.post(m);
+    if (m.t === 'hb') return;                          // un latido atrasado no sirve
+    if (m.t === 'state' || m.t === 'join') outbox = outbox.filter((x) => x.t !== m.t);   // solo importa el último
+    outbox.push(m);
+    if (outbox.length > 200) outbox.shift();
+  };
+
+  // Al desbloquear el celular, volver a la app o recuperar la red.
+  let checking = false;
+  const check = async () => {
+    if (checking || document.visibilityState === 'hidden') return;
+    checking = true;
+    if (await link.ping()) status(true);               // sigue viva, pero pudimos perdernos algo: volver a pedir el estado
+    else link.reset();
+    checking = false;
+  };
+  document.addEventListener('visibilitychange', () => void check());
+  addEventListener('pageshow', (e) => { if (e.persisted) link.reset(); });   // Safari devuelve la página guardada
+  addEventListener('online', () => link.reset());
+
+  return { id, code, send, onMsg: (f) => subs.push(f), onStatus: (f) => stat.push(f) };
 }
 
 // ---------- Persistencia (solo Supabase; en modo local se usa localStorage) ----------
@@ -102,9 +294,11 @@ async function flushRoom() {
   writing = true;
   let failed = true;
   try {
-    const { error } = await db().from('rooms').update({ state }).eq('id', id);
-    failed = !!error;
-    if (!error && pendingRoom?.savedAt === revision) {
+    // Sin permiso sobre la fila (otra sesión, sala borrada) la respuesta es «bien» pero vacía: no se guardó nada.
+    const { data, error } = await db().from('rooms').update({ state }).eq('id', id).select('id');
+    failed = !!error || !data?.length;
+    if (failed) console.warn('No se pudo guardar la sala:', error?.message ?? 'no se actualizó ninguna fila');
+    else if (pendingRoom?.savedAt === revision) {
       pendingRoom = undefined;
       sessionStorage.removeItem('sat-pending-' + id);
     }
@@ -136,12 +330,17 @@ export function hostLedger(pid: string, pts: number, game: string, why: string) 
 /** Invitado: registra su fila en players (RLS: solo la suya). */
 export async function playerJoin(code: string, name: string, cat: string): Promise<boolean> {
   if (IS_LOCAL) return true;
-  const c = db(), uid = await whoAmI();
-  const { data: r } = await c.from('rooms').select('id').eq('code', code).maybeSingle();
-  if (!r) return false;
-  roomId = r.id;
-  const { error } = await c.from('players').upsert({ id: uid, room_id: r.id, name, cat });
-  return !error;
+  const uid = await whoAmI(), c = db();
+  // Por función y no leyendo `rooms`: la fila de la sala lleva toda la partida y el celular solo necesita su id.
+  const found = await c.rpc('sala_por_codigo', { p_code: code });
+  const sinSala = found.error && pasajero(found.status);
+  if (sinSala) throw sinSala;
+  if (!found.data) return false;
+  roomId = found.data as string;
+  const saved = await c.from('players').upsert({ id: uid, room_id: roomId, name, cat });
+  const sinGuardar = saved.error && pasajero(saved.status);
+  if (sinGuardar) throw sinGuardar;
+  return !saved.error;
 }
 /** Guarda una respuesta en la tabla answers (RLS: solo como uno mismo). */
 export function saveAnswer(game: string, round: number, payload: unknown) {

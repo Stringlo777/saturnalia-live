@@ -1,11 +1,26 @@
 import { esc, pick } from '../shared/util';
 import { sfx } from '../shared/audio';
+import { AHORRO } from '../shared/net';
 import { PALABRAS } from './data';
 import { btn, cd, norm } from './helpers';
 import type { Game } from './types';
 
 const SECS = 75000;
-let myWord = '', cache: HTMLCanvasElement | null = null, cacheKey = '';
+/** Cada cuánto manda el dibujante su trazo. En Supabase, en paquetes más grandes para no pasar el límite. */
+const SEND_MS = AHORRO ? 400 : 90;
+/** La palabra que me tocó y de qué ronda es (su hora de cierre). */
+let myWord = '', myWordFor = 0, cache: HTMLCanvasElement | null = null, cacheKey = '';
+// El trazo llega a la TV en paquetes: se pinta poco a poco para que se vea como una mano dibujando.
+let queue: any[] = [];
+function paintQueue() {
+  for (const piece of queue.splice(0, Math.ceil(queue.length / 8))) if (cache) draw(cache, piece);
+  if (queue.length) requestAnimationFrame(paintQueue);
+}
+function enqueue(m: any) {
+  if (!queue.length) requestAnimationFrame(paintQueue);
+  if (m.pts.length === 1) queue.push(m);
+  for (let i = 1; i < m.pts.length; i++) queue.push({ ...m, pts: [m.pts[i - 1], m.pts[i]] });
+}
 const COLS = ['#111111', '#e63946', '#2a9d8f', '#1d4ed8', '#f4a261'];
 function end(c: any, g: any) {
   if (g.ph !== 'draw') return;
@@ -23,7 +38,7 @@ export const pictionary: Game = {
   persist: ['guess'],
   init: () => ({ ph: 'idle', actor: '', hint: '', word: '', ends: 0, solved: [], feed: [], _word: '' }),
   onMsg(c, g, pid, m) {
-    if (m.t === 'getWord' && g.ph === 'draw' && pid === g.actor) return c.to(pid, { t: 'word', w: g._word });
+    if (m.t === 'getWord' && g.ph === 'draw' && pid === g.actor) return c.to(pid, { t: 'word', w: g._word, e: g.ends });
     if (g.ph !== 'draw' || pid === g.actor || m.t !== 'guess' || g.solved.includes(pid)) return;
     const txt = String(m.v ?? '').slice(0, 40);
     if (norm(txt) === norm(g._word)) {
@@ -41,7 +56,7 @@ export const pictionary: Game = {
       const ids = c.ids().filter((i) => i !== g.actor); if (!ids.length) return;
       g._word = pick(PALABRAS); g.actor = pick(ids); g.word = ''; g.solved = []; g.feed = []; g._strokes = [];
       g.hint = g._word.replace(/[^ ]/g, '_'); g.ends = c.now() + SECS; g.ph = 'draw';
-      c.newRound(); c.to(g.actor, { t: 'word', w: g._word }); sfx.tone(660, .2);
+      c.newRound(); c.to(g.actor, { t: 'word', w: g._word, e: g.ends }); sfx.tone(660, .2);
     }
     if (a === 'end') return end(c, g);
     c.push();
@@ -59,20 +74,24 @@ export const pictionary: Game = {
     if (m.t === 'board') {
       const cv = root.querySelector<HTMLCanvasElement>('#pad, #board');
       if (cv && Array.isArray(m.strokes)) {
+        queue = [];
         cv.getContext('2d')!.clearRect(0, 0, cv.width, cv.height);
         for (const stroke of m.strokes) draw(cv, stroke);
       }
       return;
     }
-    if (m.t === 'word') { myWord = m.w; const w = root.querySelector('#myword'); if (w) w.textContent = myWord; }
-    if (cache && (m.t === 'stroke' || m.t === 'clear')) draw(cache, m);
+    if (m.t === 'word') { myWord = m.w; myWordFor = m.e; const w = root.querySelector('#myword'); if (w) w.textContent = myWord; }
+    if (!cache) return;
+    if (m.t === 'clear') { queue = []; draw(cache, m); }
+    // Con la ventana oculta el navegador no anima: se pinta de una vez.
+    if (m.t === 'stroke') document.hidden ? draw(cache, m) : enqueue(m);
   },
   live(root, g) {
     const f = root.querySelector('.feed'); if (!f) return;
     f.innerHTML = g.feed.map((x: any) => `<span class="chip">${esc(x.n)}: ${esc(x.t)}</span>`).join('') + `<span class="chip ok">✓ ${g.solved.length} adivinaron</span>`;
   },
   play(g, v) {
-    if (g.ph === 'draw' && g.actor === v.me) return `<p class="mute">Tu palabra: <b class="word" id="myword">${esc(myWord || '…')}</b> · ${cd(g.ends)} s</p>
+    if (g.ph === 'draw' && g.actor === v.me) return `<p class="mute">Tu palabra: <b class="word" id="myword">${esc(myWordFor === g.ends ? myWord : '…')}</b> · ${cd(g.ends)} s</p>
       <canvas id="pad" class="pad" width="600" height="600"></canvas><div class="pal">${COLS.map((c) => `<button data-col="${c}" style="background:${c}"></button>`).join('')}<button data-col="#ffffff">⌫</button><button id="clr">🗑️</button></div>`;
     if (g.ph === 'draw') return `<p class="mute">${esc(v.pub.players[g.actor]?.n ?? '')} está dibujando · ${cd(g.ends)} s</p><h2>${esc((g.hint || '').split('').join(' '))}</h2>
       ${g.solved.includes(v.me) ? '<div class="huge pop">¡Adivinaste!</div>' : `<form id="gf"><input id="gv" autocomplete="off" placeholder="¿Qué es?" required><button class="pri">Enviar</button></form>`}`;
@@ -84,20 +103,30 @@ export const pictionary: Game = {
       // el lienzo de la TV se conserva entre redibujados para no perder el dibujo
       const key = g.actor + ':' + g.ends, el = root.querySelector('#board') as HTMLCanvasElement | null;
       if (!el) return;
-      if (!cache || key !== cacheKey) { cache = el; cacheKey = key; v.send({ t: 'getBoard' }); } else el.replaceWith(cache);
+      if (!cache || key !== cacheKey) { cache = el; cacheKey = key; queue = []; v.send({ t: 'getBoard' }); } else el.replaceWith(cache);
       return;
     }
     const f = root.querySelector('#gf') as HTMLFormElement | null;
     if (f) f.onsubmit = (e) => { e.preventDefault(); const i = f.querySelector('input')!; v.send({ t: 'guess', v: i.value }); i.value = ''; };
     const cv = root.querySelector('#pad') as HTMLCanvasElement | null; if (!cv) return;
-    v.send({ t: 'getWord' }); v.send({ t: 'getBoard' });
-    const x = cv.getContext('2d')!; let col = COLS[0], down = false, buf: number[][] = [], timer = 0;
-    const flush = () => { if (buf.length) { const m = { t: 'stroke', pts: buf, col, w: col === '#ffffff' ? 0.05 : 0.012 }; draw(cv, m); v.send(m); buf = buf.slice(-1); } };
-    const pos = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
-    cv.onpointerdown = (e) => { down = true; cv.setPointerCapture(e.pointerId); buf = [pos(e)]; timer = window.setInterval(flush, 90); };
-    cv.onpointermove = (e) => { if (down) buf.push(pos(e)); };
-    cv.onpointerup = () => { down = false; flush(); clearInterval(timer); buf = []; };
+    if (myWordFor !== g.ends) v.send({ t: 'getWord' });   // la consola ya la manda al empezar: solo si no llegó (recarga)
+    v.send({ t: 'getBoard' });
+    const x = cv.getContext('2d')!; let col = COLS[0], down = false, buf: number[][] = [], unsent = false, timer = 0;
+    const stroke = (pts: number[][]) => ({ t: 'stroke', pts, col, w: col === '#ffffff' ? 0.05 : 0.012 });
+    // En este celular el trazo se ve al instante; hacia la TV sale en paquetes (y nada si el dedo está quieto).
+    const flush = () => { if (!unsent) return; unsent = false; v.send(stroke(buf)); buf = buf.slice(-1); };
+    const lift = () => { flush(); down = false; clearInterval(timer); buf = []; };
+    const pos = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect(), round = (n: number) => Math.round(n * 1000) / 1000;   // tres decimales sobran y pesan menos
+      return [round((e.clientX - r.left) / r.width), round((e.clientY - r.top) / r.height)];
+    };
+    cv.onpointerdown = (e) => {
+      lift(); down = true; cv.setPointerCapture(e.pointerId); buf = [pos(e)]; unsent = true; draw(cv, stroke(buf));
+      timer = window.setInterval(() => (cv.isConnected ? flush() : lift()), SEND_MS);
+    };
+    cv.onpointermove = (e) => { if (!down) return; const p = pos(e); draw(cv, stroke([buf[buf.length - 1], p])); buf.push(p); unsent = true; };
+    cv.onpointerup = cv.onpointercancel = lift;
     root.querySelectorAll<HTMLElement>('[data-col]').forEach((b) => (b.onclick = () => (col = b.dataset.col!)));
-    (root.querySelector('#clr') as HTMLElement).onclick = () => { x.clearRect(0, 0, cv.width, cv.height); v.send({ t: 'clear' }); };
+    (root.querySelector('#clr') as HTMLElement).onclick = () => { buf = []; unsent = false; x.clearRect(0, 0, cv.width, cv.height); v.send({ t: 'clear' }); };
   },
 };
