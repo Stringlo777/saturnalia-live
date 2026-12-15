@@ -64,6 +64,11 @@ test('sopa de letras: encontrar una palabra suma puntos', async () => {
   const N = Math.max(...cells.map((c) => c[0] as number)) + 1, grid: string[][] = Array.from({ length: N }, () => Array(N).fill(''));
   cells.forEach(([r, c, t]) => (grid[r as number][c as number] = t as string));
   const words = await ph.locator('.wl span').allTextContents();
+  const board = await ph.locator('#sopa').textContent();
+  await expect(P.phones[1].locator('#sopa i')).toHaveCount(N * N);
+  expect(await P.phones[1].locator('#sopa').textContent()).not.toBe(board);
+  await expect(P.tv.locator('#sopa, .wl')).toHaveCount(0);
+  expect(words).toHaveLength(8);
   let found: number[] | null = null;
   for (const w of words) for (let r = 0; r < N && !found; r++) for (let c = 0; c < N && !found; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1], [-1, 1]]) {
     const er = r + dr * (w.length - 1), ec = c + dc * (w.length - 1);
@@ -77,6 +82,10 @@ test('sopa de letras: encontrar una palabra suma puntos', async () => {
   await ph.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 }); await ph.mouse.up();
   await expect(ph.locator('.wl .done')).toHaveCount(1);
   await expect(P.host.locator('#plist .pl small').first()).toContainText('extra');
+  await ph.reload();
+  await expect(ph.locator('#sopa')).toHaveText(board!);
+  await expect(ph.locator('.wl .done')).toHaveCount(1);
+  await expect(ph.locator('#sopa .hit').first()).toBeVisible();
 });
 
 test('memorama: completar el tablero', async () => {
