@@ -2,7 +2,8 @@ import { esc, rng, shuffle } from '../shared/util';
 import { sfx } from '../shared/audio';
 import { MEMO } from './data';
 import { btn, cd, sorted } from './helpers';
-import type { Game } from './types';
+import { portadaExtra } from './show';
+import type { Game, Paso } from './types';
 
 const SECS = 150000;
 const deck = (seed: number) => shuffle([...MEMO, ...MEMO], rng(seed));
@@ -22,6 +23,9 @@ export const memorama: Game = {
     }
   },
   tick(c, g) { if (g.ph === 'play' && c.now() > g.ends) { g.ph = 'end'; sfx.win(); c.newRound(); c.push(); } },
+  paso: (c, g): Paso => g.ph === 'play'
+    ? { ahora: `Terminaron ${g.fin.length} de ${c.ids().length}`, reloj: g.ends, accion: { a: 'stop', label: 'Terminar ya' }, sigue: 'Cerrar el memorama', texto: 'La TV muestra quién terminó.', di: '¡Sigan buscando parejas! El más rápido gana más puntos.', luego: 'Siguiente juego', auto: 'Termina sola cuando todos acaban o se acaba el tiempo.' }
+    : { ahora: g.ph === 'end' ? 'Terminó el memorama' : 'Listo', accion: { a: 'start', label: g.ph === 'end' ? 'Jugar otra vez' : 'Empezar' }, sigue: 'Empezar el memorama', texto: 'Las cartas aparecen en todos los celulares.', di: 'Memorama: encuentren todas las parejas lo más rápido que puedan. ¡Ya!', luego: 'Cerrar el memorama' },
   panel: (c, g) => `<div class="row">${btn('start', '▶ Empezar', 'pri', '', g.ph === 'play')}${btn('stop', 'Terminar', '', '', g.ph !== 'play')}</div><p>Terminaron: ${g.fin.length} de ${c.ids().length}</p>`,
   act(c, g, a) {
     if (a === 'start') { Object.assign(g, memorama.init(), { seed: Math.floor(Math.random() * 1e9), ph: 'play', ends: c.now() + SECS }); c.newRound(); sfx.tone(660, .2); }
@@ -29,7 +33,7 @@ export const memorama: Game = {
     c.push();
   },
   tv(g, v) {
-    if (g.ph === 'idle') return `<h1 class="title">🃏 Memorama</h1><p class="big">Prepárate…</p>`;
+    if (g.ph === 'idle') return portadaExtra('🃏 Memorama', 'Prepárate…', [['📱', 'Voltea cartas en tu celular'], ['👯', 'Encuentra todas las parejas'], ['⚡', 'Quien termine primero gana más puntos']]);
     return `<h1 class="title">🃏 Memorama <span class="timer">${g.ph === 'play' ? cd(g.ends) : '¡Fin!'}</span></h1><div class="bars" id="mprog"></div>`;
   },
   live(root, g, v) {

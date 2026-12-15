@@ -15,8 +15,8 @@ Hazla antes de la fiesta, en la sala y con la laptop, los micrófonos Lark A1 y 
       Debe salir elegido el receptor (**Wireless Microphone** o **Lark**) y tu bocina, **sin** la palabra «Hands-Free».
 2. [ ] **Probar bocina**: suenan dos notas en la bocina.
 3. [ ] Habla: se mueve **Señal de entrada**. Si dice «Baja la ganancia del receptor», bájala.
-4. [ ] Con el volumen en 40 %, mantén pulsado el botón y habla desde lejos de la bocina. Sube de 10 en 10 hasta que se oiga bien sin pitar.
-5. [ ] Con el botón pulsado, acércate despacio a la bocina. Si empieza a pitar, suelta (o pulsa **Escape**). Esa es la zona donde no pararse.
+4. [ ] Empieza al volumen mínimo. Coloca el micrófono cerca de la boca y dirige la bocina hacia los asistentes, lejos del micrófono.
+5. [ ] Habla desde tu posición real y aumenta el volumen lentamente. Si empieza a realimentar, suelta el botón o pulsa **Escape**, baja el volumen y reajusta la colocación.
 6. [ ] Apaga la bocina: aparece **Reconectando**. Enciéndela: vuelve sola en unos segundos, con el micrófono cerrado.
 7. [ ] Saca el receptor USB y vuelve a meterlo (prueba también en **otro** puerto): se reconecta solo.
 8. [ ] Pulsa **Desconectar audio** antes de pasar a la parte B.
@@ -47,3 +47,5 @@ Hazla antes de la fiesta, en la sala y con la laptop, los micrófonos Lark A1 y 
 | No suena nada | Sube el volumen de la bocina y el de Windows; pulsa **Probar bocina**. |
 | Pitido | Baja el volumen, aleja el micrófono, apunta la bocina hacia el público. |
 | Cortes | Acerca la laptop a la bocina (menos de 5 m, sin paredes) y aleja el router. |
+
+El monitor nativo aplica un paso alto de 70 Hz antes del limitador para atenuar retumbes; la grabación original conserva los graves. El filtro se inspira en el uso de una etapa de paso alto en [WebRTC Audio Processing](https://webrtc.googlesource.com/src.git/+/bb96cbad593ae84c8bea85d8295d57756e5087e0/modules/audio_processing/high_pass_filter.cc). El control de la realimentación acústica depende también de la distancia, dirección y ganancia. [Guía de colocación de Shure](https://www.shure.com/en-GB/insights/how-to-control-feedback-in-a-sound-system).

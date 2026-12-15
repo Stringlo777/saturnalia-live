@@ -19,7 +19,7 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
   $('span', root).textContent = code;
   $<HTMLAnchorElement>('a', root).href = changeRoom.href;
   const say = (text: string) => { const message = root.querySelector('[role=status]'); if (message) message.textContent = text; };
-  const net = await openChannel(code, (fallo, s) => say(`${fallo.message} Lo intentamos de nuevo solos en ${s} s; no hace falta recargar.`));
+  const net = await openChannel(code, role, (fallo, s) => say(`${fallo.message} Lo intentamos de nuevo solos en ${s} s; no hace falta recargar.`));
   say('Esperando la partida…');
   const waiting = window.setTimeout(() => say('La consola aún no responde. Comprueba el código y que el anfitrión tenga la sala abierta. La conexión seguirá intentando entrar.'), 6000);
   let pub: Pub | null = null, offset = 0, local: Record<string, any> = {}, lastKey = '', lastGame = '', lastRk = -1, lastTrans = '', rendering = false, drawnRound = '', states = 0;
@@ -38,8 +38,19 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
       rerender: () => { if (pub?.rk === rk) { saveLocal(); lastKey = ''; render(); } } };
   };
 
+  // Redibujar con el dedo puesto en un botón lo reemplaza y el toque se pierde (p. ej. un voto mientras otros votan).
+  // Se espera a que suelte, salvo que ya sea otra ronda: ese toque viejo no debe contar en la nueva.
+  let pressing = 0;
+  function release() { if (!pressing) return; clearTimeout(pressing); pressing = 0; setTimeout(render, 50); }
+  root.addEventListener('pointerdown', (e) => {
+    if (!(e.target as HTMLElement).closest('[data-s]')) return;
+    clearTimeout(pressing); pressing = window.setTimeout(release, 3000);   // por si el navegador nunca avisa que soltó
+  });
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
   function render() {
-    if (!pub || rendering) return;
+    if (!pub || rendering || (pressing && drawnRound === pub.game + ':' + pub.rk)) return;
     const G = BY_ID[pub.game]; if (!G) return;
     // El telón tapa el cambio: no dibujamos el juego nuevo hasta que esté cerrado.
     if (pub.trans && pub.trans.id === pub.game && TRANS_MS - (pub.trans.until - now()) < 900) { setTimeout(render, 120); return; }
@@ -66,6 +77,8 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
     } finally { rendering = false; }
   }
   function apply(p: Pub) {
+    // La TV de la laptop recibe el estado por dos caminos y el de la red llega más tarde: no retroceder.
+    if (pub && p.now < pub.now && pub.now - p.now < 5000) return;
     clearTimeout(waiting);
     states++;
     pub = p; offset = p.now - Date.now();

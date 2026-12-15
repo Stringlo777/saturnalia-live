@@ -25,8 +25,28 @@ export interface HostCtx {
   newRound(): void;                   // sube rk: los celulares reinician su estado local
   now(): number;
 }
+/** Qué sigue en la consola: alimenta la tarjeta «Ahora → Siguiente» y el botón principal. */
+export interface Paso {
+  /** Etiqueta de «Ahora», p. ej. «Pregunta 4 de 12». */
+  ahora: string;
+  /** El botón principal: uno del panel (se busca por data-a y data-v) o pasar al siguiente juego. */
+  accion?: { a: string; v?: string; label?: string } | 'next';
+  /** Si no hay acción posible, lo que se espera (el botón principal aparece apagado). */
+  espera?: string;
+  /** «Siguiente»: título, qué pasa al tocar y la frase corta para decir en voz alta. */
+  sigue?: string; texto?: string; di?: string;
+  /** «Después: …» */
+  luego?: string;
+  /** Aviso bajo el botón principal. */
+  auto?: string;
+  /** Reloj de «Ahora» (hora de fin, en ms). */
+  reloj?: number;
+  /** Avance: paso actual (1 a n) de n. */
+  avance?: [number, number];
+}
 export interface Game {
   id: string; name: string; icon: string; theme: string; blurb: string;
+  paso?(c: HostCtx, g: any): Paso;
   /** Juego extra digital: sus puntos no cuentan para el campeonato de la guía. */
   extra?: boolean;
   /** Número en la guía (1-20) y minutos estimados para el programa. */

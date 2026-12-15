@@ -81,6 +81,11 @@ test('anuncios: prepara el equipo, prueba la salida y silencia al soltar o desco
     await page.locator('#voice-mode').selectOption('open');
     await talk.click();
     await expect(talk).toHaveText('Silenciar micrófono');
+    await page.locator('#audio-tone').click();
+    await expect(talk).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#audio-tone').click();
+    await talk.click();
+    await expect(talk).toHaveAttribute('aria-pressed', 'true');
     await volume.focus();
     await expect(talk).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');

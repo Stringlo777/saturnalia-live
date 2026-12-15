@@ -2,7 +2,8 @@ import { esc, shuffle } from '../shared/util';
 import { sfx } from '../shared/audio';
 import { PROBABLE } from './data';
 import { btn, sbtn, cd, medal } from './helpers';
-import type { Game } from './types';
+import { portadaExtra } from './show';
+import type { Game, Paso } from './types';
 
 const SECS = 25000;
 function reveal(c: any, g: any) {
@@ -27,6 +28,9 @@ export const probable: Game = {
     if (g.n >= c.ids().length) reveal(c, g); else c.push();
   },
   tick(c, g) { if (g.ph === 'vote' && c.now() > g.ends) reveal(c, g); },
+  paso: (_c, g): Paso => g.ph === 'vote'
+    ? { ahora: `Votan ${g.n}`, reloj: g.ends, accion: { a: 'rev', label: 'Revelar el resultado' }, sigue: 'Revelar quién ganó', texto: 'La TV muestra los más votados.', di: g.q || '', luego: 'Otra pregunta', auto: 'Se revela sola cuando votan todos o se acaba el reloj.' }
+    : { ahora: g.ph === 'rev' ? 'Resultado' : 'Lista', accion: { a: 'q', label: 'Nueva pregunta' }, sigue: 'Otra pregunta', texto: 'Aparece en la TV y todos votan en su celular.', di: '¿Quién es más probable…? Voten en su celular.', luego: 'Revelar quién ganó' },
   panel: (_c, g) => `<p>Pregunta: <b>${esc(g.q || '—')}</b></p><p>Votos: ${g.n}</p><div class="row">${btn('q', g.ph === 'vote' ? 'Otra pregunta' : 'Nueva pregunta', 'pri')}${btn('rev', 'Revelar ya', '', '', g.ph !== 'vote')}</div>`,
   act(c, g, a) {
     if (a === 'q') { g.qi = (g.qi + 1) % g.order.length; g.q = PROBABLE[g.order[g.qi]]; g.ph = 'vote'; g._v = {}; g.n = 0; g.res = []; g.ends = c.now() + SECS; c.newRound(); sfx.tone(523, .15); }
@@ -34,7 +38,7 @@ export const probable: Game = {
     c.push();
   },
   tv(g, v) {
-    if (g.ph === 'idle') return `<h1 class="title">🤔 ¿Quién es más probable…?</h1><p class="big">Vota por alguien de la sala</p>`;
+    if (g.ph === 'idle') return portadaExtra('🤔 ¿Quién es más probable…?', 'Vota por alguien de la sala', [['📱', 'Vota en tu celular'], ['👑', 'La persona más votada gana 150 puntos'], ['🤝', 'Si votaste por ella, ganas 50']]);
     const max = g.res[0]?.n || 1;
     return `<h1 class="q frame">${esc(g.q)}</h1>${g.ph === 'vote' ? `<p class="big">Votos: ${g.n}/${Object.keys(v.pub.players).length} · ${cd(g.ends)} s</p>`
       : `<div class="bars">${g.res.map((r: any, i: number) => `<div class="brow"><span>${medal(i)} ${esc(v.pub.players[r.id]?.n ?? '')}</span><i style="width:${(r.n / max) * 70}%">${r.n}</i></div>`).join('') || '<p class="big">Nadie votó 😅</p>'}</div>`}`;

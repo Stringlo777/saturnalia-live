@@ -1,0 +1,21 @@
+name: Instalacion limpia de Saturnalia
+on:
+  push:
+    branches: [fiesta/integrada-portable]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Compilar y probar anuncios, guia y sopa
+        run: npx playwright test tests/anuncios.spec.ts tests/paso.spec.ts tests/games.spec.ts --grep 'anuncios.spec.ts|paso.spec.ts|sopa de letras'

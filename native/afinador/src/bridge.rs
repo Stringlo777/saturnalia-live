@@ -135,7 +135,41 @@ pub fn bridge(input_rate: u32, output_rate: u32) -> (Sender, Receiver) {
     )
 }
 
-/// Limitador de pico: baja al instante y se recupera suave.
+/// Atenúa los graves del retorno a la bocina.
+pub struct MonitorHighPass {
+    pole: f32,
+    input: f32,
+    output: f32,
+}
+
+impl MonitorHighPass {
+    pub fn new(rate: u32) -> Self {
+        Self { pole: (-std::f32::consts::TAU * 70. / rate as f32).exp(), input: 0., output: 0. }
+    }
+    pub fn sample(&mut self, x: f32) -> f32 {
+        let x = if x.is_finite() { x } else { 0. };
+        self.output = (1. + self.pole) * 0.5 * (x - self.input) + self.pole * self.output;
+        self.input = x;
+        self.output
+    }
+}
+
+#[test]
+fn monitor_rejects_dc_and_preserves_voice_band() {
+    for rate in [44100, 48000, 96000] {
+        let mut filter = MonitorHighPass::new(rate);
+        for _ in 0..rate { filter.sample(0.8); }
+        assert!(filter.sample(0.8).abs() < 0.001);
+        let mut energy = 0.;
+        for n in 0..rate {
+            let x = (std::f32::consts::TAU * 440. * n as f32 / rate as f32).sin();
+            energy += filter.sample(x).powi(2);
+        }
+        assert!((energy / rate as f32 - 0.5).abs() < 0.025);
+    }
+}
+
+/// Limitador de pico con recuperación suave.
 pub struct Limiter {
     gain: f32,
     release: f32,

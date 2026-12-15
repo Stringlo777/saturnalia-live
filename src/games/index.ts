@@ -1,3 +1,6 @@
+import { foto } from './foto';
+import { reaccion } from './reaccion';
+import { invitado } from './invitado';
 import type { Game } from './types';
 import { lobby } from './lobby';
 import { podium, descanso } from './podium';
@@ -19,7 +22,7 @@ import { PROGRAMA_IDS } from './guia';
 export const GUIA: Game[] = [...plainStations, bingo, congelado, grinch, cancion, g11, g14].sort((a, b) => a.n! - b.n!);
 
 /** Juegos digitales extra: para el descanso o si sobra tiempo. Sus puntos van aparte y no cuentan para el campeonato. */
-export const EXTRAS: Game[] = [trivia, ruleta, probable, pictionary, sopa, memorama, verdades, renos, karaoke]
+export const EXTRAS: Game[] = [trivia, ruleta, probable, pictionary, sopa, memorama, verdades, renos, karaoke, reaccion, invitado, foto]
   .map((g) => ({ ...g, extra: true, blurb: `Extra · ${g.blurb}`, mins: g.mins ?? 10 }));
 
 export const GAMES: Game[] = [lobby, ...GUIA, descanso, ...EXTRAS, podium];

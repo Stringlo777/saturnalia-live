@@ -1,0 +1,55 @@
+/* Piezas compartidas del «show de TV». Requiere tokens.css. */
+
+/* escenario: reflectores sobre noche */
+.escenario {
+  --foco: 122 80 255;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% -8%, rgb(var(--foco) / .55), transparent 70%),
+    radial-gradient(ellipse 38% 55% at 4% 108%, rgb(255 58 140 / .28), transparent 70%),
+    radial-gradient(ellipse 38% 55% at 96% 108%, rgb(30 210 200 / .22), transparent 70%),
+    linear-gradient(180deg, var(--noche-800), var(--noche-900) 75%) fixed var(--noche-900);
+}
+
+/* serie de luces navideñas */
+.luces {
+  position: fixed; inset: 0 0 auto 0; height: 2.75rem;
+  background: url("./img/luces.svg") repeat-x left top / auto 100%;
+  pointer-events: none;
+}
+
+/* confeti decorativo, siempre detrás del contenido */
+.confeti {
+  position: fixed; inset: 0;
+  background: url("./img/confeti.svg") repeat;
+  background-size: 40rem 40rem;
+  pointer-events: none;
+}
+
+/* logotipo */
+.logo { display: inline-flex; align-items: center; gap: .35em; font-weight: 900; letter-spacing: -.01em; line-height: 1.2; white-space: nowrap; }
+.logo svg { width: 1.35em; height: 1.35em; flex: none; }
+
+/* forma de respuesta */
+.forma { display: inline-block; width: 1em; height: 1em; background: currentColor; flex: none; }
+.forma.a { clip-path: polygon(50% 4%, 100% 94%, 0 94%); }
+.forma.b { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.forma.c { border-radius: 50%; }
+.forma.d { border-radius: 12%; transform: scale(.88); }
+
+.resp-a { background: var(--resp-a); color: var(--resp-a-texto); --sombra: var(--resp-a-sombra); }
+.resp-b { background: var(--resp-b); color: var(--resp-b-texto); --sombra: var(--resp-b-sombra); }
+.resp-c { background: var(--resp-c); color: var(--resp-c-texto); --sombra: var(--resp-c-sombra); }
+.resp-d { background: var(--resp-d); color: var(--resp-d-texto); --sombra: var(--resp-d-sombra); }
+
+/* avatar: inicial sobre el color de su categoría */
+.avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 2.5em; height: 2.5em; border-radius: 50%;
+  background: var(--c, var(--cat-adultos)); color: var(--tinta);
+  font-weight: 900; font-style: normal; line-height: 1;
+}
+.avatar::before { content: attr(data-i); }
+.cat-Peques  { --c: var(--cat-peques); }
+.cat-Chavos  { --c: var(--cat-chavos); }
+.cat-Adultos { --c: var(--cat-adultos); }
+.cat-Sabios  { --c: var(--cat-sabios); }

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta · Consola del anfitrión</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="componentes.css">
+<style>
+  html, body { height: 100%; }
+  body { display: grid; grid-template-rows: 4.25rem minmax(0, 1fr); overflow: hidden; }
+
+  /* ---------- barra superior ---------- */
+  .tope { display: flex; align-items: center; gap: var(--e-4); padding: 0 var(--e-4); background: var(--noche-800); border-bottom: 2px solid var(--noche-linea); }
+  .tope .logo { font-size: 1.25rem; margin-right: var(--e-2); }
+  .estado { display: flex; gap: var(--e-2); flex: 1; }
+  .estado li { display: flex; align-items: center; gap: var(--e-2); font-size: .875rem; background: var(--noche-900); border-radius: var(--r-pill); padding: .375rem var(--e-3); white-space: nowrap; }
+  .punto { width: .625rem; height: .625rem; border-radius: 50%; background: var(--verde-ok); box-shadow: 0 0 .5rem var(--verde-ok); }
+  .sec { display: inline-flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: var(--toque); padding: 0 var(--e-4); border: 2px solid var(--noche-linea); border-radius: var(--r-s); background: var(--noche-700); font-size: .875rem; font-weight: var(--peso-fuerte); white-space: nowrap; }
+  .sec:hover { background: var(--noche-600); }
+  .sec svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- cuerpo ---------- */
+  .cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: var(--e-4); padding: var(--e-4); min-height: 0; }
+  .principal { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--e-3); min-height: 0; }
+
+  /* ---------- tarjeta Ahora → Siguiente ---------- */
+  .guion { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: var(--e-3); background: var(--noche-700); border: 2px solid var(--noche-linea); border-radius: var(--r-l); padding: var(--e-4); min-height: 0; box-shadow: var(--sombra-panel); }
+  .guion-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--e-4); }
+  .guion-cab h1 { font-size: 1.5rem; font-weight: var(--peso-show); line-height: 1.2; }
+  .guion-cab p { font-size: var(--t-nota); color: var(--texto-suave); }
+  .avance { display: flex; gap: .3rem; }
+  .avance i { width: 1.25rem; height: .625rem; border-radius: var(--r-pill); background: var(--noche-900); }
+  .avance i.hecha { background: var(--turquesa); }
+  .avance i.actual { background: var(--oro); box-shadow: 0 0 .625rem var(--oro); }
+
+  .pasos { display: grid; grid-template-columns: minmax(0, 1.12fr) 2.75rem minmax(0, 1fr); align-items: stretch; gap: var(--e-2); min-height: 0; }
+  .paso { border-radius: var(--r-m); padding: var(--e-3) var(--e-4) var(--e-4); display: flex; flex-direction: column; gap: var(--e-2); min-height: 0; }
+  .etiqueta { align-self: flex-start; font-size: var(--t-nota); font-weight: var(--peso-show); text-transform: uppercase; letter-spacing: .1em; border-radius: var(--r-pill); padding: .1875rem var(--e-3); }
+  .ahora { background: var(--crema); color: var(--tinta); }
+  .ahora .etiqueta { background: var(--tinta); color: var(--blanco); }
+  .ahora-cab { display: flex; justify-content: space-between; align-items: center; gap: var(--e-3); }
+  .reloj { font-size: 2.25rem; font-weight: var(--peso-show); line-height: 1.3; color: #b30d32; }
+  .ahora h2 { font-size: 1.625rem; font-weight: var(--peso-titulo); line-height: 1.25; text-wrap: balance; }
+  .opciones { flex: 1; max-height: 11rem; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--e-2); margin-top: var(--e-1); }
+  .opciones li { display: flex; align-items: center; gap: var(--e-3); min-height: 3.75rem; padding: var(--e-1) var(--e-3); border: 2px solid #d9cba8; border-radius: var(--r-s); font-size: 1.125rem; font-weight: var(--peso-fuerte); }
+  .opciones .forma { font-size: 1.375rem; }
+  .opciones li:nth-child(1) .forma { color: var(--resp-a); }
+  .opciones li:nth-child(2) .forma { color: var(--resp-b); }
+  .opciones li:nth-child(3) .forma { color: #a86f00; }
+  .opciones li:nth-child(4) .forma { color: var(--resp-d); }
+  .opciones li.correcta { background: var(--resp-d); border-color: var(--resp-d); color: var(--blanco); }
+  .opciones li.correcta .forma { color: var(--blanco); }
+  .opciones em { margin-left: auto; font-style: normal; font-size: .8125rem;background: var(--blanco); color: #05582b; border-radius: var(--r-pill); padding: 0 var(--e-2); }
+  .solo { font-size: var(--t-nota); color: var(--tinta-suave); }
+  .respondieron { margin-top: auto; }
+  .respondieron p { display: flex; justify-content: space-between; gap: var(--e-3); font-size: .9375rem; font-weight: var(--peso-fuerte); }
+  .respondieron p span { color: var(--tinta-suave); font-weight: var(--peso-texto); font-size: var(--t-nota); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .barra { height: .625rem; border-radius: var(--r-pill); background: #e6d9b8; overflow: hidden; margin-top: var(--e-1); }
+  .barra i { display: block; width: 76.7%; height: 100%; background: var(--resp-b); border-radius: inherit; }
+
+  .flecha { align-self: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--oro); color: var(--tinta); display: grid; place-items: center; }
+  .flecha svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  .sigue { background: var(--noche-900); border: 2px dashed var(--oro); }
+  .sigue .etiqueta { background: var(--oro); color: var(--tinta); }
+  .sigue h2 { font-size: var(--t-titulo); font-weight: var(--peso-show); line-height: 1.15; margin-top: var(--e-1); }
+  .sigue > p { font-size: 1.0625rem; color: var(--texto-suave); }
+  .di { background: var(--noche-700); border-radius: var(--r-s); padding: var(--e-3) var(--e-4); margin-top: var(--e-2); }
+  .di small { display: block; font-size: .875rem; color: var(--turquesa); font-weight: var(--peso-fuerte); margin-bottom: var(--e-1); }
+  .di q { display: block; font-size: 1.25rem; font-weight: var(--peso-fuerte); line-height: 1.35; }
+  .sigue .luego { margin-top: auto; font-size: 1rem; }
+  .luego b { color: var(--oro-claro); }
+
+  /* ---------- EL botón ---------- */
+  .accion { display: flex; align-items: center; justify-content: center; gap: var(--e-4); width: 100%; min-height: 4.75rem; border-radius: var(--r-m); background: linear-gradient(180deg, #ffdc5e, var(--oro)); color: var(--tinta); font-size: 1.75rem; font-weight: var(--peso-show); text-transform: uppercase; letter-spacing: .02em; box-shadow: 0 .45rem 0 var(--oro-hondo), 0 0 2.5rem rgb(255 201 40 / .35); }
+  .accion:active { transform: translateY(.3rem); box-shadow: 0 .15rem 0 var(--oro-hondo); }
+  .accion:focus-visible { outline-color: var(--blanco); }
+  .accion svg { width: 2rem; height: 2rem; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  .auto { text-align: center; font-size: var(--t-nota); color: var(--texto-suave); margin-top: var(--e-1); }
+
+  /* ---------- prepara lo que viene ---------- */
+  .prepara { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--e-4); background: var(--noche-800); border: 2px solid var(--noche-linea); border-radius: var(--r-m); padding: var(--e-3) var(--e-4); }
+  .prepara h2 { font-size: 1rem; font-weight: var(--peso-titulo); }
+  .prepara h2 span { color: var(--turquesa); }
+  .prepara p { font-size: .875rem; color: var(--texto-suave); }
+  .prepara p b { color: var(--oro-claro); }
+
+  /* ---------- columna lateral ---------- */
+  .lado { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: var(--e-3); min-height: 0; }
+  .caja { background: var(--noche-800); border: 2px solid var(--noche-linea); border-radius: var(--r-m); padding: var(--e-3); }
+  .caja h2 { font-size: var(--t-nota); text-transform: uppercase; letter-spacing: .1em; color: var(--texto-suave); font-weight: var(--peso-fuerte); }
+  .programa { display: flex; flex-direction: column; gap: var(--e-2); min-height: 0; }
+  .programa ol { display: flex; flex-direction: column; gap: var(--e-1); flex: 1; min-height: 0; overflow: hidden; }
+  .programa li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); padding: .21875rem var(--e-2); border-radius: var(--r-s); font-size: .875rem; }
+  .programa time { color: var(--texto-suave); font-size: var(--t-nota); }
+  .programa li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .programa .hecho span { color: var(--texto-suave); text-decoration: line-through; }
+  .programa .en { background: var(--oro); color: var(--tinta); font-weight: var(--peso-titulo); }
+  .programa .en time { color: var(--tinta); }
+  .programa .prox { border: 2px dashed var(--noche-linea); }
+  .programa em { font-style: normal; font-size: .75rem;font-weight: var(--peso-show); text-transform: uppercase; letter-spacing: .06em; }
+  .programa .prox em { color: var(--turquesa); }
+  .programa .sec { width: 100%; flex: none; }
+
+  .top3 { display: grid; gap: var(--e-1); margin: var(--e-2) 0; }
+  .top3 li { display: grid; grid-template-columns: 1.25rem 1.75rem 1fr auto; align-items: center; gap: var(--e-2); font-size: .875rem; }
+  .top3 .avatar { width: 1.75rem; height: 1.75rem; font-size: .8125rem; }
+  .top3 b { color: var(--oro-claro); }
+  .marcador .sec { width: 100%; }
+
+  .entrar { display: flex; align-items: center; gap: var(--e-3); }
+  .entrar img { width: 4.5rem; height: 4.5rem; border-radius: var(--r-s); }
+  .entrar strong { display: block; font-size: 1.75rem; font-weight: var(--peso-show); color: var(--oro); letter-spacing: .08em; line-height: 1.15; }
+  .entrar p { font-size: var(--t-nota); color: var(--texto-suave); }
+
+  /* ventana bajita (portátil con barra de pestañas y marcadores): se recorta lo accesorio, nunca el botón */
+  @media (max-height: 720px) {
+    body { grid-template-rows: 3.5rem minmax(0, 1fr); }
+    .cuerpo { padding: var(--e-3); gap: var(--e-3); }
+    .guion { padding: var(--e-3); gap: var(--e-2); }
+    .guion-cab h1 { font-size: 1.25rem; }
+    .paso { padding: var(--e-2) var(--e-3) var(--e-3); gap: var(--e-1); }
+    .ahora h2 { font-size: 1.1875rem; }
+    .reloj { font-size: 1.75rem; line-height: 1.2; }
+    .opciones { gap: var(--e-1); margin-top: 0; }
+    .opciones li { min-height: 2.25rem; font-size: .9375rem; }
+    .solo { display: none; }
+    .sigue h2 { font-size: 1.5rem; margin-top: 0; }
+    .sigue > p { font-size: .875rem; }
+    .di { padding: var(--e-2) var(--e-3); margin-top: 0; }
+    .di small { margin: 0; }
+    .di q { font-size: 1rem; line-height: 1.25; }
+    .sigue .luego { font-size: .875rem; }
+    .accion { min-height: 3.75rem; font-size: 1.5rem; }
+    .auto { display: none; }
+    .prepara { padding: var(--e-2) var(--e-3); }
+    .marcador .top3 { display: none; }
+    .marcador h2 { margin-bottom: var(--e-2); }
+    .entrar img { width: 3.5rem; height: 3.5rem; }
+  }
+</style>
+</head>
+<body class="escenario">
+
+<header class="tope">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1l4.6 11.2L36 8.4l-4.6 11.2L39 28l-12-.9L24 39l-4-10.5L10 36l1.6-11.9L1 20l10.600-4.100L8 5l10 6.600z" fill="#ffc928"/><circle cx="20" cy="20" r="5" fill="#fff7e4"/></svg>
+    Consola
+  </div>
+  <ul class="estado" aria-label="Estado de la fiesta">
+    <li><span class="punto" aria-hidden="true"></span>TV conectada</li>
+    <li><span class="punto" aria-hidden="true"></span>28 de 30 celulares en línea</li>
+    <li><span class="punto" aria-hidden="true"></span>Puntos guardados</li>
+  </ul>
+  <button class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg>Deshacer último</button>
+  <button class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Abrir TV</button>
+  <button class="sec"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 013 3v6a3 3 0 01-6 0V5a3 3 0 013-3z"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg>Micrófono</button>
+  <button class="sec" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Más</button>
+</header>
+
+<div class="cuerpo">
+  <main class="principal">
+    <section class="guion" aria-label="Ahora y siguiente">
+      <div class="guion-cab">
+        <div>
+          <p>Juego 13 de 21 · Mente y trivia</p>
+          <h1>Trivia · Navidad en México</h1>
+        </div>
+        <div class="avance" role="img" aria-label="Pregunta 4 de 12">
+          <i class="hecha"></i><i class="hecha"></i><i class="hecha"></i><i class="actual"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+
+      <div class="pasos">
+        <article class="paso ahora">
+          <div class="ahora-cab"><span class="etiqueta">Ahora · pregunta 4</span><span class="reloj num" role="timer" aria-label="Quedan 12 segundos">0:12</span></div>
+          <h2>¿Qué fruta pequeña y anaranjada lleva el ponche?</h2>
+          <ul class="opciones">
+            <li><span class="forma a" aria-hidden="true"></span>Manzana</li>
+            <li class="correcta"><span class="forma b" aria-hidden="true"></span>Tejocote<em>Correcta</em></li>
+            <li><span class="forma c" aria-hidden="true"></span>Ciruela pasa</li>
+            <li><span class="forma d" aria-hidden="true"></span>Uva</li>
+          </ul>
+          <p class="solo">La respuesta correcta solo se ve en esta pantalla.</p>
+          <div class="respondieron">
+            <p>23 de 30 contestaron <span>Faltan Abue Chole, Memo y 5 más</span></p>
+            <div class="barra" aria-hidden="true"><i></i></div>
+          </div>
+        </article>
+
+        <div class="flecha" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg></div>
+
+        <article class="paso sigue">
+          <span class="etiqueta">Siguiente</span>
+          <h2>Revelar la respuesta</h2>
+          <p>La TV marca la correcta y actualiza el marcador.</p>
+          <div class="di"><small>Di en voz alta</small><q>¡Últimos segundos! ¿Quién ha probado el ponche este año?</q></div>
+          <p class="luego">Después: <b>pregunta 5 de 12</b></p>
+        </article>
+      </div>
+
+      <button class="accion">Revelar respuesta <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+      <p class="auto">Si no tocas nada, se revela sola cuando el reloj llegue a cero.</p>
+    </section>
+
+    <aside class="prepara" aria-label="Preparar el próximo juego">
+      <div>
+        <h2><span>Ve preparando:</span> Galleta del Grinch · 10 min</h2>
+        <p>Galletas Marías (2 por persona) y servilletas. <b>Antes de empezar, pregunta por alergias al gluten.</b></p>
+      </div>
+      <button class="sec">Ver cómo se juega</button>
+    </aside>
+  </main>
+
+  <div class="lado">
+    <section class="caja programa" aria-label="Programa de la noche">
+      <h2>Programa de la noche</h2>
+      <ol class="num">
+        <li class="hecho"><time>20:53</time><span>Moños al tazón a ciegas</span></li>
+        <li class="hecho"><time>21:05</time><span>Suéter con globo</span></li>
+        <li class="en" aria-current="step"><time>21:17</time><span>Trivia · Navidad en México</span><em>Ahora</em></li>
+        <li class="prox"><time>21:27</time><span>Galleta del Grinch</span><em>Sigue</em></li>
+        <li><time>21:37</time><span>Código del Grinch</span></li>
+        <li><time>21:49</time><span>Trineos soplados</span></li>
+        <li><time>21:59</time><span>Atínale a la canción</span></li>
+        <li><time>22:09</time><span>Que no caiga el pingüino</span></li>
+      </ol>
+      <button class="sec">Ver todo y cambiar el orden</button>
+    </section>
+
+    <section class="caja marcador" aria-label="Marcador">
+      <h2>Van ganando la trivia</h2>
+      <ol class="top3 num">
+        <li><span>1</span><span class="avatar adultos">R</span><span>Regina</span><b>2,860</b></li>
+        <li><span>2</span><span class="avatar sabios">P</span><span>Don Pepe</span><b>2,710</b></li>
+        <li><span>3</span><span class="avatar chavos">M</span><span>Mateo</span><b>2,590</b></li>
+      </ol>
+      <button class="sec">Jugadores y puntos (30)</button>
+    </section>
+
+    <section class="caja entrar" aria-label="Cómo entrar">
+      <img src="img/qr.svg" alt="Código QR para entrar">
+      <div><p>Código de la sala</p><strong>NVQK</strong><p>Para quien llegue tarde</p></div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

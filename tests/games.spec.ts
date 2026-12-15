@@ -64,6 +64,11 @@ test('sopa de letras: encontrar una palabra suma puntos', async () => {
   const N = Math.max(...cells.map((c) => c[0] as number)) + 1, grid: string[][] = Array.from({ length: N }, () => Array(N).fill(''));
   cells.forEach(([r, c, t]) => (grid[r as number][c as number] = t as string));
   const words = await ph.locator('.wl span').allTextContents();
+  const board = await ph.locator('#sopa').textContent();
+  await expect(P.phones[1].locator('#sopa i')).toHaveCount(N * N);
+  expect(await P.phones[1].locator('#sopa').textContent()).not.toBe(board);
+  await expect(P.tv.locator('#sopa, .wl')).toHaveCount(0);
+  expect(words).toHaveLength(8);
   let found: number[] | null = null;
   for (const w of words) for (let r = 0; r < N && !found; r++) for (let c = 0; c < N && !found; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1], [-1, 1]]) {
     const er = r + dr * (w.length - 1), ec = c + dc * (w.length - 1);
@@ -77,6 +82,10 @@ test('sopa de letras: encontrar una palabra suma puntos', async () => {
   await ph.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 }); await ph.mouse.up();
   await expect(ph.locator('.wl .done')).toHaveCount(1);
   await expect(P.host.locator('#plist .pl small').first()).toContainText('extra');
+  await ph.reload();
+  await expect(ph.locator('#sopa')).toHaveText(board!);
+  await expect(ph.locator('.wl .done')).toHaveCount(1);
+  await expect(ph.locator('#sopa .hit').first()).toBeVisible();
 });
 
 test('memorama: completar el tablero', async () => {
@@ -159,7 +168,8 @@ test('consola: deshacer puntos, cola y CSV', async () => {
 
 
 // ---------------- Juegos de la guía v6 ----------------
-const mark = async (P: Party, i: number, v: string) => { const inp = P.host.locator('#cur input[data-a^="m:"]').nth(i); await inp.fill(v); await inp.evaluate((e) => (e as HTMLInputElement).blur()); await P.host.waitForTimeout(250); };
+// Quita el foco a lo que esté enfocado: si la consola se redibuja a medio camino, el campo ya es otro elemento.
+const mark = async (P: Party, i: number, v: string) => { await P.host.locator('#cur input[data-a^="m:"]').nth(i).fill(v); await P.host.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); await P.host.waitForTimeout(250); };
 
 test('estación 08: marcas de cada quien → podio 10·7·5·3·3 en el campeonato', async () => {
   await playGame(P, 'g08');
@@ -180,15 +190,20 @@ test('puzzle: revisar una plaza al borrar una marca y corregir un duplicado', as
   for (const [i, seconds] of ['11', '12', '13', '14', '15'].entries()) await mark(P, i, seconds);
   const seats = P.host.locator('.final-picks select');
   await expect(seats).toHaveCount(4);
-  await seats.first().selectOption({ label: 'Eli' });
+  // Elegir redibuja la consola un instante después: se espera ese redibujo antes de seguir escribiendo.
+  const pick = async (name: string) => {
+    await seats.first().selectOption({ label: name });
+    await expect(seats.first().locator('option', { hasText: name })).toHaveAttribute('selected', '');
+  };
+  await pick('Eli');
   await mark(P, 4, '');
-  const call = P.host.getByRole('button', { name: 'Llamar a la final' });
+  const call = P.host.getByRole('button', { name: 'Llamar a la final', exact: true });
   await expect(call).toBeDisabled();
   await expect(P.host.locator('.final-call')).toContainText('Elige a una persona para cada plaza');
-  await seats.first().selectOption({ label: 'Beto' });
+  await pick('Beto');
   await expect(call).toBeDisabled();
   await expect(P.host.locator('.final-call')).toContainText('ocupa más de una plaza');
-  await seats.first().selectOption({ label: 'Ana' });
+  await pick('Ana');
   await mark(P, 4, '15');
   await call.click();
   await expect(P.tv.locator('.final-board .heat-names span')).toHaveText(['Ana', 'Beto', 'Caro', 'Dani']);
@@ -233,7 +248,17 @@ test('estación 16: votación del público con +2 a los más votados', async () 
   await playGame(P, 'g16');
   await act(P, 'vopen');
   await expect(P.phones[0].locator('.votes-ph button')).toHaveCount(4);
-  for (const ph of P.phones.slice(1, 4)) await ph.locator('.votes-ph button', { hasText: 'Ana' }).click();
+  const votes = P.tv.locator('.votes .brow').first().locator('i');
+  await P.phones[1].locator('.votes-ph button', { hasText: 'Ana' }).click();
+  await expect(votes).toHaveText('1');
+  // Llega un voto ajeno con el dedo ya puesto sobre el botón: ese toque no se pierde.
+  await P.phones[3].locator('.votes-ph button', { hasText: 'Ana' }).hover();
+  await P.phones[3].mouse.down();
+  await P.phones[2].locator('.votes-ph button', { hasText: 'Ana' }).click();
+  await expect(votes).toHaveText('2');
+  await P.phones[3].waitForTimeout(300);
+  await P.phones[3].mouse.up();
+  await expect(votes).toHaveText('3');
   await expect(P.tv.locator('.votes .brow').first()).toContainText('Ana');
   const close = P.host.locator('[data-a=vclose]');
   await close.hover();

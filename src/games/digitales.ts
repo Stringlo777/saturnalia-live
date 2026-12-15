@@ -6,7 +6,7 @@ import { sfx } from '../shared/audio';
 import { btn, sbtn } from './helpers';
 import { BINGO, CANCIONES_G, DEFS, GRINCH, RETOS_BAILE } from './guia';
 import { makeStation, rankList, roundsGrid, stepsBlock } from './estacion';
-import type { Game, View } from './types';
+import type { Game, HostCtx, Paso, View } from './types';
 
 const def = (n: number) => DEFS.find((d) => d.n === n)!;
 const hash = (s: string) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -21,8 +21,18 @@ const cardOf = (pid: string) => shuffle(BINGO, rng(hash(pid))).slice(0, 16);
 const hasLine = (m: boolean[]) => LINES.some((l) => l.every((i) => m[i]));
 const bingoKey = (g: any, v: View) => `bingo-${v.pub.code}-${v.me}${g.edition ? '-' + g.edition : ''}`;
 
+const podioPaso = (c: HostCtx, d: ReturnType<typeof def>, g: any, ahora: string): Paso => {
+  const top = g.order.filter((x: string) => c.room.players[x]).slice(0, 3).map((x: string) => c.nm(x));
+  return { ahora, accion: { a: 'podio' }, sigue: 'Registrar el podio', texto: 'Se suman los puntos y la TV muestra el podio.', di: top.length ? `El podio: ${top.join(', ')}. ¡Un aplauso!` : '¡Un aplauso para todos!', luego: 'Sumar la participación' };
+};
+
 export const bingo: Game = makeStation(def(4), {
   hideEntry: true,
+  paso(c, g, d) {
+    if (g.claims.length) return { ahora: `${c.nm(g.claims[0])} cantó bingo`, accion: { a: 'bok', v: g.claims[0], label: `Validar el bingo de ${c.nm(g.claims[0])}` }, sigue: 'Validar el bingo', texto: 'Que cuente a quién conoció. Si no convence, toca «No».', di: '¡Bingo! Cuéntanos a quién conociste y qué descubriste.', luego: 'Registrar el podio con los 5 primeros' };
+    if (g.order.length >= Math.min(5, c.ids().length)) return podioPaso(c, d, g, 'Ya hay bingos suficientes');
+    return { ahora: g.order.length ? `${g.order.length} bingos válidos` : 'Buscando firmas', accion: { a: 'podio' }, sigue: 'Registrar el podio', texto: 'Cuando haya 5 bingos válidos, o cuando tú decidas cerrar.', di: '¡Sigan buscando firmas! Quien complete 4 en línea, toca SATURNALIA.', luego: 'Sumar la participación' };
+  },
   init: () => ({ claims: [], rej: [] }),
   onMsg(c, g, pid, m) {
     if (m.t !== 'bingo' || g.order.includes(pid) || g.claims.includes(pid)) return;
@@ -61,6 +71,12 @@ export const bingo: Game = makeStation(def(4), {
 
 // ---------- 05 · Baile congelado: el hielo llega a todas las pantallas ----------
 export const congelado: Game = makeStation(def(5), {
+  paso(c, g, d) {
+    if (!g.alive.length && !g.out.length) return { ahora: 'Antes de empezar', accion: { a: 'begin' }, sigue: 'Empezar: todos en pie', texto: 'Anota quién va saliendo.', di: 'Todos de pie y a bailar como pingüinos.', luego: '¡Congela!' };
+    if (g.alive.length <= 5) return { ...podioPaso(c, d, { order: [...g.alive, ...[...g.out].reverse()] }, 'Quedan 5 o menos'), di: 'Quedan los últimos en pie. ¡Un aplauso para los bailarines!' };
+    return g.frz ? { ahora: `Congelados · quedan ${g.alive.length}`, accion: { a: 'music', label: '¡Sigue la música!' }, sigue: 'Reanudar la música', texto: 'La pantalla vuelve a bailar.', di: '¡Y sigue la música!', luego: '¡Congela!' }
+      : { ahora: `Bailando · quedan ${g.alive.length}`, accion: { a: 'freeze', label: '¡Congela!' }, sigue: 'Congelar a todos', texto: 'La pantalla se congela con un reto.', di: '¡Alto! Congelados. Quien se mueva, hable o se ría, sale.', luego: 'Reanudar la música' };
+  },
   init: () => ({ frz: false, ch: '', auto: false, _next: 0 }),
   tick(c, g) {
     if (!g.auto || c.now() < g._next) return;
@@ -93,6 +109,11 @@ export const congelado: Game = makeStation(def(5), {
 // ---------- 12 · Código del Grinch: caja fuerte con 4 pruebas ----------
 export const grinch: Game = makeStation(def(12), {
   hideEntry: true,
+  paso(c, g, d) {
+    if (!g.go) return { ahora: 'Antes de empezar', accion: { a: 'ggo' }, sigue: 'Mostrar las 4 pruebas', texto: 'Aparecen en todos los celulares a la vez.', di: 'La caja fuerte del Grinch tiene 4 pruebas. A la una, a las dos, a las tres… ¡ya!', luego: 'Registrar el podio' };
+    if (g.order.length >= Math.min(5, c.ids().length)) return podioPaso(c, d, g, 'Ya abrieron la caja');
+    return { ahora: `${g.order.length} cajas abiertas`, accion: { a: 'podio' }, sigue: 'Registrar el podio', texto: 'Cuando abran 5 cajas, o cuando tú decidas cerrar.', di: '¡Sigan intentando! El código son 4 dígitos, uno por prueba.', luego: 'Sumar la participación' };
+  },
   init: () => ({ go: false, _tr: {} }),
   onMsg(c, g, pid, m) {
     if (m.t !== 'code' || !g.go || g.order.includes(pid)) return;
@@ -131,6 +152,13 @@ export const grinch: Game = makeStation(def(12), {
 // ---------- 13 · Atínale a la canción: botón «¡IO!» ----------
 export const cancion: Game = makeStation(def(13), {
   hideEntry: true,
+  paso(c, g, d) {
+    const last = g.si >= CANCIONES_G.length - 1;
+    if (g.sp === 'buzz') return { ahora: `${c.nm(g.buz)} tocó primero`, accion: { a: 'sok', label: 'Acertó (+1 ficha)' }, sigue: 'Dar la ficha', texto: 'Si falla, toca «Falló» y suena 5 segundos más.', di: `¡${c.nm(g.buz)}! ¿Cuál es el título?`, luego: 'Siguiente canción' };
+    if (g.sp === 'play') return { ahora: `Canción ${g.si + 1} de ${CANCIONES_G.length}`, accion: { a: 'sreveal', label: 'Revelar el título' }, sigue: 'Revelar el título', texto: 'Si nadie atina. La TV muestra el título.', di: '¿Quién se la sabe? Toquen ¡IO! en su celular.', luego: last ? 'Registrar el podio' : 'Siguiente canción', avance: [g.si + 1, CANCIONES_G.length] };
+    if (g.si >= 0 && last && g.sp === 'rev') return podioPaso(c, d, { order: Object.keys(g.marks).sort((a, b) => g.marks[b] - g.marks[a]) }, 'Última canción');
+    return { ahora: g.si < 0 ? 'Antes de empezar' : 'Canción revelada', accion: { a: 'snext', label: g.si < 0 ? 'Primera canción' : 'Siguiente canción' }, sigue: g.si < 0 ? 'Primera canción' : `Canción ${g.si + 2} de ${CANCIONES_G.length}`, texto: 'El DJ pone los primeros 5 segundos.', di: g.si < 0 ? 'Atínale a la canción: toquen ¡IO! cuando la reconozcan.' : 'Va la siguiente canción. ¡Atentos!', luego: 'Revelar el título' };
+  },
   init: () => ({ si: -1, sp: 'idle', buz: '', lock: [], emo: '', title: '', _seq: shuffle(CANCIONES_G.map((_, i) => i)) }),
   onMsg(c, g, pid, m) {
     if (m.t !== 'buzz' || g.sp !== 'play' || g.buz || g.lock.includes(pid)) return;

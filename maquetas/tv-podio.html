@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta · TV · Podio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="componentes.css">
+<link rel="stylesheet" href="tv.css">
+<style>
+  /* reflectores */
+  .haz { position: absolute; top: -6rem; width: 34rem; height: 78rem; background: linear-gradient(180deg, rgb(255 240 190 / .30), rgb(255 240 190 / 0) 85%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); pointer-events: none; }
+  .haz.izq { left: 30rem; transform: rotate(17deg); transform-origin: top center; }
+  .haz.der { right: 30rem; transform: rotate(-17deg); transform-origin: top center; }
+
+  .titulo { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding-top: 3rem; height: 14.75rem; }
+  .titulo .logo { font-size: 2rem; color: var(--texto-suave); }
+  .titulo h1 { font-size: var(--t-gigante); font-weight: var(--peso-show); line-height: 1.15; color: var(--oro); text-shadow: 0 .5rem 0 #7a3d00, 0 0 3rem rgb(255 201 40 / .45); letter-spacing: -.015em; }
+
+  main { position: relative; z-index: 1; display: grid; grid-template-columns: 29rem 1fr 29rem; gap: var(--e-6); padding: 0 var(--e-7); height: 50.75rem; }
+
+  .panel { align-self: end; margin-bottom: var(--e-6); height: 45rem; display: grid; grid-template-rows: auto 1fr; gap: var(--e-4); background: rgb(41 18 100 / .94); border: .15rem solid var(--noche-linea); border-radius: var(--r-xl); padding: var(--e-5) var(--e-4) var(--e-4); box-shadow: var(--sombra-panel); }
+  .panel h2 { font-size: 2rem; font-weight: var(--peso-show); text-align: center; line-height: 1.15; }
+
+  .edades { display: grid; grid-template-rows: repeat(4, 1fr); gap: var(--e-3); }
+  .edades li { background: var(--c); color: var(--tinta); border-radius: var(--r-l); padding: 0 var(--e-5); display: grid; grid-template-columns: 1fr auto; align-content: center; column-gap: var(--e-3); box-shadow: var(--sombra-bloque); }
+  .edades small { grid-column: 1 / -1; font-size: 1.5rem; font-weight: var(--peso-fuerte); text-transform: uppercase; letter-spacing: .08em; }
+  .edades strong { font-size: 2.75rem; font-weight: var(--peso-show); line-height: 1.15; white-space: nowrap; }
+  .edades b { font-size: 2rem; font-weight: var(--peso-titulo); align-self: end; line-height: 1.5; }
+
+  .resto { display: grid; grid-template-rows: repeat(7, 1fr); gap: var(--e-2); }
+  .resto li { display: grid; grid-template-columns: 2.5rem 3rem 1fr auto; align-items: center; gap: var(--e-3); background: var(--noche-900); border-radius: var(--r-m); padding: 0 var(--e-4) 0 var(--e-2); font-size: 1.875rem; font-weight: var(--peso-fuerte); }
+  .resto i { font-style: normal; font-weight: var(--peso-show); color: var(--texto-suave); text-align: center; }
+  .resto .avatar { width: 3rem; height: 3rem; font-size: 1.5rem; }
+  .resto b { color: var(--oro-claro); font-weight: var(--peso-show); }
+
+  /* podio */
+  .podio { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: var(--e-4); }
+  .puesto { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .puesto .avatar { width: 8.5rem; height: 8.5rem; font-size: 4.25rem; border: .45rem solid var(--medalla); box-shadow: 0 0 2.5rem color-mix(in srgb, var(--medalla) 65%, transparent); }
+  .primero .avatar { width: 11rem; height: 11rem; font-size: 5.5rem; }
+  .corona { width: 8rem; margin-bottom: -.5rem; filter: drop-shadow(0 .35rem 0 #7a3d00); }
+  .nombre { font-size: 3.25rem; font-weight: var(--peso-show); line-height: 1.1; margin-top: var(--e-3); white-space: nowrap; text-shadow: 0 .25rem 0 rgb(0 0 0 / .45); }
+  .primero .nombre { font-size: 4.5rem; }
+  .puntos { font-size: 2rem; font-weight: var(--peso-titulo); background: var(--noche-900); border: .15rem solid var(--medalla); color: var(--medalla); border-radius: var(--r-pill); padding: 0 var(--e-5); margin: var(--e-2) 0 var(--e-4); line-height: 1.6; }
+  .bloque { width: 100%; display: grid; place-items: center; border-radius: var(--r-l) var(--r-l) 0 0; color: var(--tinta); font-weight: var(--peso-show); line-height: 1; position: relative; overflow: hidden; }
+  .bloque::before { content: ""; position: absolute; inset: 0 0 auto; height: 1.5rem; background: repeating-linear-gradient(115deg, #cc0f38 0 1.1rem, #fff 1.1rem 2.2rem); }
+  .primero { --medalla: var(--oro); }
+  .segundo { --medalla: var(--plata); }
+  .tercero { --medalla: var(--bronce); }
+  .primero .bloque { height: 19rem; font-size: 12rem; background: linear-gradient(180deg, #ffe58f, #ffc928 45%, #e29e00); }
+  .segundo .bloque { height: 13.5rem; font-size: 8rem; background: linear-gradient(180deg, #ffffff, #dfe6f5 45%, #a9b5d2); }
+  .tercero .bloque { height: 10rem; font-size: 6.5rem; background: linear-gradient(180deg, #ffd3b0, #ffb27a 45%, #e0813f); }
+  .piso { position: absolute; left: 0; right: 0; bottom: 0; height: 2rem; background: linear-gradient(180deg, var(--noche-linea), var(--noche-800)); }
+</style>
+</head>
+<body class="tv escenario">
+<div class="fondo confeti" aria-hidden="true"></div>
+<div class="fondo confeti" aria-hidden="true" style="background-size:27rem 27rem;background-position:9rem 13rem;opacity:.8"></div>
+<div class="lienzo">
+  <div class="haz izq" aria-hidden="true"></div>
+  <div class="haz der" aria-hidden="true"></div>
+  <div class="luces" aria-hidden="true"></div>
+
+  <header class="titulo">
+    <div class="logo">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1l4.6 11.2L36 8.4l-4.6 11.2L39 28l-12-.9L24 39l-4-10.5L10 36l1.6-11.9L1 20l10.600-4.100L8 5l10 6.600z" fill="#ffc928"/><circle cx="20" cy="20" r="5" fill="#fff7e4"/></svg>
+      ¡Io, Saturnalia! 2026
+    </div>
+    <h1>¡El podio de la noche!</h1>
+  </header>
+
+  <main>
+    <aside class="panel" aria-label="Los mejores de cada edad">
+      <h2>Lo mejor de cada edad</h2>
+      <ul class="edades num">
+        <li class="peques"><small>Peques</small><strong>Sofi</strong><b>33 pts</b></li>
+        <li class="chavos"><small>Chavos</small><strong>Mateo</strong><b>51 pts</b></li>
+        <li class="adultos"><small>Adultos</small><strong>Regina</strong><b>64 pts</b></li>
+        <li class="sabios"><small>Sabios</small><strong>Don Pepe</strong><b>57 pts</b></li>
+      </ul>
+    </aside>
+
+    <ol class="podio" aria-label="Tres primeros lugares">
+      <li class="puesto segundo">
+        <span class="avatar sabios">P</span>
+        <span class="nombre">Don Pepe</span>
+        <span class="puntos num">57 pts</span>
+        <div class="bloque">2</div>
+      </li>
+      <li class="puesto primero">
+        <svg class="corona" viewBox="0 0 100 62" aria-hidden="true"><path d="M6 56L2 12l26 20L50 2l22 30 26-20-4 44z" fill="#ffc928" stroke="#fff7e4" stroke-width="3" stroke-linejoin="round"/><circle cx="50" cy="42" r="7" fill="#cc0f38"/><circle cx="26" cy="44" r="5" fill="#08763a"/><circle cx="74" cy="44" r="5" fill="#1450d2"/></svg>
+        <span class="avatar adultos">R</span>
+        <span class="nombre">Regina</span>
+        <span class="puntos num">64 pts</span>
+        <div class="bloque">1</div>
+      </li>
+      <li class="puesto tercero">
+        <span class="avatar chavos">M</span>
+        <span class="nombre">Mateo</span>
+        <span class="puntos num">51 pts</span>
+        <div class="bloque">3</div>
+      </li>
+    </ol>
+
+    <aside class="panel" aria-label="Del cuarto al décimo lugar">
+      <h2>Del 4.º al 10.º</h2>
+      <ol class="resto num" start="4">
+        <li><i>4</i><span class="avatar adultos">D</span><span>Dani</span><b>46</b></li>
+        <li><i>5</i><span class="avatar chavos">V</span><span>Vale</span><b>41</b></li>
+        <li><i>6</i><span class="avatar sabios">C</span><span>Abue Chole</span><b>38</b></li>
+        <li><i>7</i><span class="avatar peques">S</span><span>Sofi</span><b>33</b></li>
+        <li><i>8</i><span class="avatar adultos">B</span><span>Tío Beto</span><b>31</b></li>
+        <li><i>9</i><span class="avatar chavos">S</span><span>Santi</span><b>29</b></li>
+        <li><i>10</i><span class="avatar adultos">L</span><span>Lupita</span><b>26</b></li>
+      </ol>
+    </aside>
+  </main>
+  <div class="piso" aria-hidden="true"></div>
+</div>
+</body>
+</html>

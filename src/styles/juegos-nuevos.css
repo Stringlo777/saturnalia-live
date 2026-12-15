@@ -1,0 +1,7 @@
+.rx-sig { display:grid; place-content:center; justify-items:center; gap:.4em; min-height:40vh; border-radius:1em; padding:1em; }
+.rx-sig b { font-size:clamp(2rem,8vw,7rem); }
+.rx-sig i {font-style:normal;font-size:2em}
+.rx-espera,.rx-wait { background:#742c33;color:white; }
+.rx-ya,.rx-go { background:#116042;color:white; }
+.rx-listo { background:#303957;color:white; }
+.rx-ahora span {margin-right:.5em}

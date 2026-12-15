@@ -43,6 +43,8 @@ test('dos peques sin teléfono, respuesta desde consola y correcciones durante l
   await saved;
   await page.reload();
   await expect(row('Lucía')).toContainText('4 extra');
+  // Al recargar, la cabecera crece mientras comprueba el enlace del QR: un toque en ese instante cae en otro sitio.
+  await expect(page.locator('#jstat')).toHaveText(/^[✓✗⚠]/);
   await row('Lucía').getByText('Jugar aquí').click();
   await expect(seat.locator('#me')).toContainText('ChavosLucía');
   await expect(seat.locator('.pwrap')).toContainText('17 puntos');

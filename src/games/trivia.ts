@@ -3,7 +3,8 @@ import { sfx } from '../shared/audio';
 import { confetti } from '../shared/fx';
 import { TRIVIA } from './data';
 import { btn, sbtn, cd } from './helpers';
-import type { Game, HostCtx } from './types';
+import { triviaTv } from './trivia-tv';
+import type { Game, HostCtx, Paso } from './types';
 
 const TOTAL = 20000;
 function answerPoints(g: any, left: number, total: number) {
@@ -91,6 +92,13 @@ export const trivia: Game = {
     if (g.answered >= c.ids().length) reveal(c, g); else c.push();
   },
   tick(c, g) { if (g.ph === 'q' && c.now() > g.ends) reveal(c, g); },
+  paso(c, g): Paso {
+    const R = TRIVIA[g.ri], n = R.q.length, last = g.qi + 1 >= n;
+    if (g.ph === 'q') return { ahora: `Pregunta ${g.qi + 1} de ${n}`, reloj: g.ends, accion: { a: 'reveal', label: 'Revelar respuesta' }, sigue: 'Revelar la respuesta', texto: 'La TV marca la correcta y actualiza el marcador.', di: '¡Últimos segundos! Ya casi se acaba el tiempo.', luego: last ? 'resultado de la ronda' : `pregunta ${g.qi + 2} de ${n}`, auto: 'Se revela sola si todos contestan o cuando el reloj llegue a cero.', avance: [g.qi + 1, n] };
+    if (g.ph === 'rev') return { ahora: `Respuesta de la ${g.qi + 1}`, accion: { a: 'next', label: last ? 'Ver el resultado' : 'Siguiente pregunta' }, sigue: last ? 'Terminar la ronda' : `Pregunta ${g.qi + 2} de ${n}`, texto: last ? 'La TV muestra los mejores de la ronda.' : 'La TV muestra la pregunta y empieza el reloj.', di: last ? '¡Se acabaron las preguntas! Veamos quién ganó.' : `La respuesta era ${g.cur.a[g.right]}. ¡Un aplauso a quienes acertaron! Va la siguiente.`, avance: [g.qi + 1, n] };
+    if (g.ph === 'end') return { ahora: 'Ronda terminada', accion: 'next', avance: [n, n] };
+    return { ahora: 'Lista para empezar', accion: { a: 'next', label: 'Primera pregunta' }, sigue: 'Primera pregunta', texto: 'La TV la muestra y corre el reloj.', di: `Trivia: ${n} preguntas. Entre más rápido aciertan, más puntos. ¡Celulares listos!`, luego: 'Revelar la respuesta' };
+  },
   panel(c, g) {
     const R = TRIVIA[g.ri];
     return `<div class="row"><select data-a="round">${TRIVIA.map((r, i) => `<option value="${i}" ${i === g.ri ? 'selected' : ''}>${esc(r.r)} (${r.q.length})</option>`).join('')}</select>${btn('start', 'Empezar ronda')}</div>
@@ -111,17 +119,7 @@ export const trivia: Game = {
     if (a === 'reveal') return reveal(c, g);
     c.push();
   },
-  tv(g, v) {
-    const R = TRIVIA[g.ri];
-    if (g.ph === 'idle') return `<h1 class="title">🧠 ${esc(R.r)}</h1><p class="big">${R.q.length} preguntas${R.x2 ? ' · ¡valen doble!' : ''}</p>`;
-    if (g.ph === 'end') return `<h1 class="title">¡Fin de la ronda!</h1>`;
-    const tot = Math.max(1, Object.keys(v.pub.players).length);
-    return `<div class="trv"><div class="trv-h"><span>${esc(R.r)} · ${g.qi + 1}/${R.q.length}</span><span class="timer">${g.ph === 'q' ? cd(g.ends) : '✓'}</span></div>
-      <div class="bar"><i style="width:${(g.answered / tot) * 100}%"></i></div>
-      <h1 class="q">${esc(g.cur.q)}</h1><div class="ans4">${g.cur.a.map((a: string, i: number) => `<div class="a4 ${g.ph === 'rev' ? (i === g.right ? 'ok' : 'no') : ''}" style="background:${ACOL[i]}"><span>${ASHP[i]}</span>${esc(a)}${g.dist ? `<b class="cnt">${g.dist[i]}</b>` : ''}</div>`).join('')}</div>
-      ${g.ph === 'rev' ? `<div class="vote-summary"><strong>${g.answered ? Math.round(100*g.dist[g.right]/g.answered)+'% de aciertos' : 'Sin respuestas'}</strong><div class="vote-strip" aria-hidden="true">${g.dist.map((n:number,i:number)=>n ? `<i style="flex:${n};background:${ACOL[i]}"></i>` : '').join('')}</div></div>` : ''}
-      <p class="mute">${g.answered} de ${tot} han respondido</p></div>`;
-  },
+  tv: triviaTv,
   play(g, v) {
     const mine = v.local.mine as number | undefined;
     if (g.ph === 'q' && g.received?.[v.me]) return `<div class="vote-ticket" role="status"><small>Pregunta ${g.qi + 1}</small><h2>Respuesta recibida</h2>${mine != null ? `<p>${ASHP[mine]} ${esc(g.cur.a[mine])}</p>` : ''}<span>${g.answered} de ${Object.keys(v.pub.players).length} han respondido</span></div>`;

@@ -1,0 +1,71 @@
+/* Saturnalia · «show de TV festivo». Base común: fuentes locales y tokens.
+   Sin Google Fonts: en la fiesta puede no haber internet (modo local por http://IP). */
+
+@font-face { font-family: "Poppins"; font-weight: 400 500; font-display: swap; src: url("./fonts/Poppins-Medium.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url("./fonts/Poppins-SemiBold.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 700; font-display: swap; src: url("./fonts/Poppins-Bold.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 800; font-display: swap; src: url("./fonts/Poppins-ExtraBold.ttf") format("truetype"); }
+@font-face { font-family: "Poppins"; font-weight: 900; font-display: swap; src: url("./fonts/Poppins-Black.ttf") format("truetype"); }
+/* El celular y la consola todavía piden «Archivo Black» en sus hojas anteriores: se les sirve Poppins Black. */
+@font-face { font-family: "Archivo Black"; font-weight: 400; font-display: swap; src: url("./fonts/Poppins-Black.ttf") format("truetype"); }
+
+:root {
+  /* color: escenario */
+  --noche-900: #0e0529;
+  --noche-800: #1a0a44;
+  --noche-700: #291264;
+  --noche-600: #3c2086;
+  --noche-linea: #5a3cae;
+
+  /* color: texto */
+  --blanco: #ffffff;
+  --crema: #fff7e4;
+  --tinta: #170a38;
+  --tinta-suave: #4b3c72;
+  --texto-suave: #d3c7f7;
+
+  /* color: acentos */
+  --oro: #ffc928;
+  --oro-claro: #ffe58f;
+  --oro-hondo: #b87d00;
+  --rosa: #ff5fa2;
+  --turquesa: #45e6d8;
+  --verde-ok: #7cf0a0;
+  --rojo: #cc0f38;
+  --plata: #dfe6f5;
+  --bronce: #ffb27a;
+
+  /* color: respuestas (siempre color + forma) */
+  --resp-a: #cc0f38;  --resp-a-sombra: #7d0620;  --resp-a-texto: #ffffff;
+  --resp-b: #1450d2;  --resp-b-sombra: #082c7e;  --resp-b-texto: #ffffff;
+  --resp-c: #ffc928;  --resp-c-sombra: #a86f00;  --resp-c-texto: #170a38;
+  --resp-d: #08763a;  --resp-d-sombra: #03451f;  --resp-d-texto: #ffffff;
+
+  /* color: categorías (las mismas de la app) */
+  --cat-peques: #f6b8c8;
+  --cat-chavos: #a8e2cb;
+  --cat-adultos: #b9d8f2;
+  --cat-sabios: #d5c6f0;
+
+  /* tipografía */
+  --fuente: "Poppins", "Segoe UI", system-ui, sans-serif;
+
+  /* espaciado (base 4 px) */
+  --e-1: .25rem;
+  --e-2: .5rem;
+  --e-3: .75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --e-7: 3rem;
+
+  /* formas y profundidad */
+  --r-s: .625rem;
+  --r-m: 1rem;
+  --r-l: 1.5rem;
+  --r-xl: 2.25rem;
+  --r-pill: 999px;
+  --toque: 44px;
+  --sombra-bloque: 0 .5rem 0 rgb(0 0 0 / .38);
+  --sombra-panel: 0 1rem 2.5rem rgb(5 0 25 / .5);
+}

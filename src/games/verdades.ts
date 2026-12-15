@@ -1,7 +1,8 @@
 import { esc, shuffle, pick } from '../shared/util';
 import { sfx } from '../shared/audio';
 import { btn, sbtn, cd } from './helpers';
-import type { Game } from './types';
+import { portadaExtra } from './show';
+import type { Game, Paso } from './types';
 
 const WRITE = 90000, VOTE = 30000;
 function reveal(c: any, g: any) {
@@ -33,6 +34,9 @@ export const verdades: Game = {
     if (g.ph === 'vote' && c.now() > g.ends) reveal(c, g);
     if (g.ph === 'write' && c.now() > g.ends) { g.ph = 'idle'; c.push(); }
   },
+  paso: (c, g): Paso => g.ph === 'write' ? { ahora: `${c.nm(g.who)} escribe sus frases`, reloj: g.ends, espera: 'Esperando sus 3 frases…', sigue: 'Votar la mentira', texto: 'Todos votan cuál es la mentira.', di: `${c.nm(g.who)} va a contarnos tres cosas… una es mentira.` }
+    : g.ph === 'vote' ? { ahora: `Votan ${g.n}`, reloj: g.ends, accion: { a: 'rev', label: 'Revelar la mentira' }, sigue: 'Revelar la mentira', texto: 'La TV marca la mentira y reparte puntos.', di: '¿Cuál es la mentira? Voten ya en su celular.', luego: 'Nuevo participante' }
+    : { ahora: g.ph === 'rev' ? 'Se reveló la mentira' : 'Lista', accion: { a: 'new', label: 'Nuevo participante' }, sigue: 'Elegir a quien cuenta', texto: 'Escribe sus 3 frases en el celular.', di: 'Dos verdades y una mentira: ¿quién se anima?', luego: 'Votar la mentira' },
   panel: (c, g) => `<div class="row">${btn('new', '🕯️ Nuevo participante', 'pri')}${btn('rev', 'Revelar ya', '', '', g.ph !== 'vote')}</div><p>Participante: <b>${g.who ? esc(c.nm(g.who)) : '—'}</b> · ${g.ph}</p><p>Votos: ${g.n}</p>`,
   act(c, g, a) {
     if (a === 'new') {
@@ -45,7 +49,7 @@ export const verdades: Game = {
   },
   tv(g, v) {
     const who = esc(v.pub.players[g.who]?.n ?? '');
-    if (g.ph === 'idle') return `<h1 class="title">🕯️ Dos verdades y una mentira</h1>`;
+    if (g.ph === 'idle') return portadaExtra('🕯️ Dos verdades y una mentira', '¿Quién engaña mejor?', [['✍️', 'Alguien escribe 3 cosas: una es mentira'], ['🕵️', 'Vota cuál crees que es la mentira'], ['🎯', 'Ganas si la descubres; si te engaña, gana quien la contó']]);
     if (g.ph === 'write') return `<h1 class="title">🕯️ ${who} está escribiendo…</h1><p class="big">${cd(g.ends)} s</p>`;
     const tot = Math.max(1, Object.keys(v.pub.players).length - 1);
     return `<h1 class="title">¿Cuál es la mentira de ${who}?</h1><div class="stm">${g.stm.map((s: string, i: number) => `<div class="s ${g.ph === 'rev' ? (i === g.lie ? 'lie' : 'truth') : ''}"><b>${i + 1}</b> ${esc(s)}${g.dist ? `<em>${g.dist[i]} votos</em>` : ''}</div>`).join('')}</div>

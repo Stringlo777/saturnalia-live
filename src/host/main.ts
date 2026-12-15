@@ -1,3 +1,4 @@
+import { currentPhoto } from '../games/foto';
 import QRCode from 'qrcode';
 import { setupAnnouncements } from './announcements';
 import { BY_ID, DEFAULT_QUEUE, EXTRAS, GAMES, GUIA } from '../games';
@@ -5,7 +6,7 @@ import { norm } from '../games/helpers';
 import { BONO_ESPIRITU } from '../games/guia';
 import { connBanner, keepAwake } from '../shared/chrome';
 import type { HostCtx } from '../games/types';
-import { checkpointRoom, hostLedger, hostNewRoom, hostOpenRoom, hostSave, IS_LOCAL, isLoopback, joinOptions, openChannel, reachable, type JoinOpt } from '../shared/net';
+import { AHORRO, checkpointRoom, hostLedger, hostNewRoom, hostOpenRoom, hostSave, IS_LOCAL, isLoopback, joinOptions, openChannel, reachable, type JoinOpt } from '../shared/net';
 import { sfx } from '../shared/audio';
 import { confetti, TRANS_MS } from '../shared/fx';
 import type { Entry, Pub, PubPlayer, Room } from '../shared/types';
@@ -55,8 +56,10 @@ if (!IS_LOCAL) {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15_000);
     try {
       const response = await send(input, { ...init, signal: init.signal ?? stop.signal });
-      cloud.failed = !response.ok;
-      if (response.ok) { cloud.saved = Math.max(cloud.saved, revision); cloud.okAt = Date.now(); }
+      // Una respuesta «bien» pero sin filas significa que no se guardó nada.
+      const rows = response.ok ? await response.clone().json().catch(() => null) : null;
+      cloud.failed = !(Array.isArray(rows) && rows.length);
+      if (!cloud.failed) { cloud.saved = Math.max(cloud.saved, revision); cloud.okAt = Date.now(); }
       return response;
     } catch (error) { cloud.failed = true; throw error; }
     finally { clearTimeout(timer); }
@@ -95,7 +98,7 @@ async function main() {
   if (!BY_ID[room.game]) { room.game = 'lobby'; room.g = {}; }
   room.g ||= BY_ID[room.game].init();
   room.queue = room.queue.filter(id => BY_ID[id]);
-  const net = await openChannel(room.code);
+  const net = await openChannel(room.code, 'host');
   const tvc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sat-tv-' + room.code) : null;
   let nextEntry = Math.max(0, ...room.ledger.map((e) => e.id)) + 1;
   const seen: Record<string, number> = {};
@@ -108,6 +111,10 @@ async function main() {
   const last = (id: string) => room.ledger.filter((e) => e.pid === id && !e.void && e.rk >= room.rk - 1).reduce((a, e) => a + e.pts, 0);
   const ranked = () => Object.keys(room.players).sort((a, b) => pts(b) - pts(a) || room.players[a].n.localeCompare(room.players[b].n));
   const now = () => Date.now();
+  /** Cuándo salió lo último a la red (ver `sendState`). */
+  let stateAt = 0;
+  /** Mensaje suelto de la consola: cuesta lo mismo que un estado, así que el siguiente estado le deja su hueco. */
+  const direct = (msg: any) => { stateAt = now(); net.send(msg); };
 
   const ctx: HostCtx = {
     room, now,
@@ -116,8 +123,8 @@ async function main() {
     award(id, p, why = '', game = room.game) { if (!room.players[id]) return; room.ledger.push({ id: nextEntry++, pid: id, pts: p, game, why, rk: room.rk, edition: game === room.game ? room.g.edition : undefined }); hostLedger(id, p, game, why); },
     revokeEntry: id => undo(id),
     push: () => push(),
-    to: (id, msg) => net.send({ ...msg, to: id }),
-    bcast: (msg) => { net.send(msg); tvc?.postMessage(msg); if (msg.t === 'party') confetti(120); },
+    to: (id, msg) => direct({ ...msg, to: id }),
+    bcast: (msg) => { direct(msg); tvc?.postMessage(msg); if (msg.t === 'party') confetti(120); },
     newRound: () => { room.g.roundId = ++room.rk; },
   };
 
@@ -131,7 +138,17 @@ async function main() {
   window.addEventListener('pagehide', () => checkpointRoom(room, pending));
   function push() {
     pending = true; if (pt) return;
-    pt = window.setTimeout(() => { pt = 0; if (!pending) return; pending = false; const p = pub(); saveRoom(); net.send({ t: 'state', ...p }); tvc?.postMessage({ t: 'state', ...p }); drawPanel(); }, 100);
+    pt = window.setTimeout(() => { pt = 0; if (!pending) return; pending = false; saveRoom(); tvc?.postMessage({ t: 'state', ...pub() }); sendState(); drawPanel(); }, 100);
+  }
+  // La consola y la TV de esta laptop se actualizan al momento. A la red sale como mucho un estado cada STATE_MS,
+  // porque cada uno cuenta como 32 mensajes con 30 celulares. Tras una pausa, el primero sale sin esperar.
+  const STATE_MS = AHORRO ? 650 : 0;
+  let stateTimer = 0;
+  function sendState() {
+    if (stateTimer) return;                                  // ya hay uno por salir: llevará lo último
+    const go = () => { stateTimer = 0; stateAt = now(); net.send({ t: 'state', ...pub() }); };
+    const wait = stateAt + STATE_MS - now();
+    if (wait <= 0) go(); else stateTimer = window.setTimeout(go, wait);
   }
 
   // ---------- ¿está guardado? ----------
@@ -213,7 +230,8 @@ async function main() {
     if (m.t === 'hello') return push();
     if (m.game === 'pictionary' && room.game === m.game && room.rk === m.rk) {
       if (m.t === 'getBoard') {
-        net.send({ t: 'board', rk: room.rk, to: pid, strokes: room.g._strokes ?? [] });
+        // Sin trazos no se contesta: el lienzo de quien pregunta ya está vacío.
+        if (room.g._strokes?.length) direct({ t: 'board', rk: room.rk, to: pid, strokes: room.g._strokes });
         return;
       }
       if (m.t === 'stroke' || m.t === 'clear') {
@@ -225,6 +243,11 @@ async function main() {
         saveRoom();
         return;
       }
+    }
+    if (m.t === 'show-photo' && room.game === 'foto' && m.rk === room.rk && room.g.ph === 'vote') {
+      const id = room.g.ids[room.g.slide], jpeg = currentPhoto(room.code, room.rk, id);
+      if (jpeg) direct({ t: 'photo-tv', rk: room.rk, id, jpeg, to: pid });
+      return;
     }
     if (m.t === 'join') {
       const n = String(m.name || '').trim().slice(0, 24) || 'Invitado';
@@ -284,6 +307,12 @@ async function main() {
   window.addEventListener('pointerup', releaseControl);
   window.addEventListener('pointercancel', releaseControl);
   window.addEventListener('blur', releaseControl);
+  /** Un valor repuesto por código no dispara `change` al salir del campo (en Safari lo escrito se perdía): se dispara aquí. */
+  function commitOnBlur(el: HTMLInputElement) {
+    const done = new AbortController(), { signal } = done;
+    el.addEventListener('change', () => done.abort(), { signal });   // si siguió escribiendo, el navegador ya avisa solo
+    el.addEventListener('blur', () => { done.abort(); el.dispatchEvent(new Event('change', { bubbles: true })); }, { signal });
+  }
   function drawPanel() {
     const nextButton = $<HTMLButtonElement>('#nextBtn');
     nextButton.disabled = !room.queue.length || !!(room.trans && room.trans.until > now());
@@ -298,7 +327,11 @@ async function main() {
     const keepVal = editing ? ae.value : '', keepSel = editing ? ae.selectionStart : null;
     // El guion del lobby es estático. Conservar su nodo mantiene la lectura al entrar invitados.
     let body: string;
-    try { body = G.panel(ctx, room.g); }
+    let paso: ReturnType<NonNullable<typeof G.paso>> | undefined;
+    try {
+      body = G.panel(ctx, room.g);
+      paso = G.paso?.(ctx, room.g);
+    }
     catch (error) {
       crash(error);
       body = `<div class="broken"><p><b>Este juego no se puede mostrar en la consola.</b> Los puntos no se pierden.</p>
@@ -312,6 +345,23 @@ async function main() {
       if (correctionsOpen) $('#cur').querySelector('details[data-corrections]')?.setAttribute('open', '');
       lastPanel = panel;
     }
+    $('#paso').hidden = !paso;
+    if (paso) {
+      const accion = paso.accion;
+      const siguiente = accion === 'next';
+      const control = siguiente ? nextButton : accion ? Array.from(
+        $('#cur').querySelectorAll<HTMLButtonElement>('button[data-a]')
+      ).find(b => b.dataset.a === accion.a && (accion.v === undefined || b.dataset.v === accion.v)) : undefined;
+      const boton = $<HTMLButtonElement>('#paso-accion');
+      $('#paso-ahora').textContent = paso.ahora;
+      $('#paso-sigue').textContent = paso.sigue || (siguiente ? BY_ID[room.queue[0]]?.name : '') || paso.espera || control?.textContent || '';
+      $('#paso-texto').textContent = [paso.texto, paso.auto].filter(Boolean).join(' ');
+      $('#paso-di').textContent = paso.di ? '“' + paso.di + '”' : '';
+      boton.hidden = !control;
+      boton.disabled = !control || control.disabled || !!(room.trans && room.trans.until > now());
+      boton.textContent = 'Continuar: ' + ((!siguiente && accion?.label) || control?.textContent || '');
+      boton.onclick = () => control?.click();
+    }
     const votes = $('#cur').querySelector('[data-vote-count]');
     if (votes) votes.textContent = String(Object.values<number>(room.g.tally ?? {}).reduce((sum, count) => sum + count, 0));
     if (keepKey && redraw) {
@@ -320,6 +370,7 @@ async function main() {
       el?.focus({ preventScroll: true });
       if (editing && el instanceof HTMLInputElement) {
         el.value = keepVal;
+        commitOnBlur(el);
         if (el.type === 'text') el.setSelectionRange(keepSel, keepSel);
       }
     }
@@ -379,7 +430,7 @@ async function main() {
     if (pressingControl) { panelPending = true; return; }
     const ids = ranked(); $('#cnt').textContent = `(${ids.length})`;
     const query = norm(($('#player-search') as HTMLInputElement).value);
-    $('#plist').innerHTML = ids.map((id, i) => { const p = room.players[id], on = !!p.seat || now() - (seen[id] ?? 0) < 30000;
+    $('#plist').innerHTML = ids.map((id, i) => { const p = room.players[id], on = !!p.seat || now() - (seen[id] ?? 0) < 70_000;   // el latido llega cada 30 s: aguanta perder uno
       if (query && !norm(p.n + ' ' + p.c).includes(query)) return '';
       return `<div class="pl ${on ? '' : 'off'}"><span>${i + 1}. ${esc(p.n)} <span class="pill" style="background:${CATC[p.c]}">${p.c}</span></span><span class="row"><b>${pts(id)}</b><button data-h="edit" data-v="${esc(id)}" aria-label="Editar a ${esc(p.n)}">Editar</button>${p.seat ? `<button data-h="seat-open" data-v="${esc(id)}">Jugar aquí</button>` : ''}${ext(id) ? `<small class="mute" title="Puntos de juegos extra">+${ext(id)} extra</small>` : ''}<button data-h="plus" data-v="${id}" title="Bono de espíritu: anima, ayuda a un peque o a una persona mayor y juega limpio">+${BONO_ESPIRITU} ✨</button><button data-h="minus" data-v="${id}" title="Quitar 1 punto">−1</button></span></div>`; }).join('') || (ids.length ? '<p class="mute">Sin coincidencias.</p>' : '<p class="mute">Nadie se ha unido todavía.</p>');
     const entries = room.ledger.filter(e => !e.void).reverse();

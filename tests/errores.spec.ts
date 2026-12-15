@@ -23,7 +23,7 @@ test.describe('con Supabase', () => {
   test.afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
   async function fakeSupabase(page: Page) {
-    const fake = { mode: 'ok' as 'ok' | 'anon' | '429' | 'caido' | 'colgado', saveOk: true, room: null as null | { id: string; code: string; state: unknown; host_id: string } };
+    const fake = { mode: 'ok' as 'ok' | 'anon' | '429' | 'caido' | 'colgado', saveOk: true, filas: 1, room: null as null | { id: string; code: string; state: unknown; host_id: string } };
     const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'anfitrion', exp, role: 'authenticated' })}.firma`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user: { id: 'anfitrion', aud: 'authenticated', role: 'authenticated', is_anonymous: true } };
@@ -56,8 +56,9 @@ test.describe('con Supabase', () => {
         }
         if (req.method() === 'PATCH') {
           if (!fake.saveOk) return json(500, { message: 'fallo simulado' });
+          if (!fake.filas) return json(200, []);
           if (fake.room) fake.room.state = req.postDataJSON().state;
-          return route.fulfill({ status: 204, headers: cors });
+          return json(200, [{ id: 'sala-1' }]);
         }
         return json(200, fake.room && url.searchParams.get('code') === `eq.${fake.room.code}` ? [fake.room] : []);
       }
@@ -111,6 +112,21 @@ test.describe('con Supabase', () => {
     await expect(state).toContainText('Cambios sin guardar');
     await shot(page, 'cambios-sin-guardar');
     fake.saveOk = true;
+    await expect(state).toHaveText('✓ Guardado en la nube', { timeout: 15_000 });
+  });
+
+  test('si la nube contesta «bien» pero no guardó ninguna fila, lo avisa y reintenta', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const fake = await fakeSupabase(page);
+    await page.goto(APP + '/host');
+    const state = page.locator('#save-state');
+    await expect(state).toHaveText('✓ Guardado en la nube');
+    fake.filas = 0;
+    await page.locator('#queue [data-h=rm]').first().click();
+    await expect(state).toContainText('Cambios sin guardar');
+    await page.waitForTimeout(5000);                       // sigue avisando aunque ya haya reintentado
+    await expect(state).toContainText('Cambios sin guardar');
+    fake.filas = 1;
     await expect(state).toHaveText('✓ Guardado en la nube', { timeout: 15_000 });
   });
 
@@ -192,6 +208,29 @@ test.describe('errores durante la fiesta', () => {
     await page.waitForTimeout(5500); // la lista de jugadores se redibuja sola cada 5 s
     await page.mouse.up();
     await expect(score(page)).toHaveText('13');
+  });
+
+  test('una marca borrada o escrita no se pierde si la consola se redibuja antes de salir del campo', async ({ page }) => {
+    await openWith(page, 'g08', { edition: 1, marks: { p1: 9 }, order: [], out: [], alive: [] });
+    const mark = page.locator('#cur input[data-a="m:p1"]');
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('sat-local-state')!).g.marks.p1 ?? null);
+    /** Entra otra persona: la consola vuelve a dibujar las marcas mientras el campo sigue enfocado. */
+    const joins = async (id: string) => {
+      await page.evaluate((id) => new Promise<void>((done) => {
+        const ws = new WebSocket(`ws://${location.host}/ws?room=TEST&sub=down`);
+        ws.onopen = () => { ws.send(JSON.stringify({ t: 'join', from: id, name: id, cat: 'Adultos', _ch: 'up' })); ws.close(); done(); };
+      }), id);
+      await expect(page.locator(`#cur input[data-a="m:${id}"]`)).toBeVisible();
+    };
+    await expect(page.locator('#st')).toHaveClass(/on/);
+    await mark.fill('');
+    await joins('Beto');
+    await mark.blur();
+    await expect.poll(saved).toBeNull();
+    await mark.fill('7');
+    await joins('Caro');
+    await mark.blur();
+    await expect.poll(saved).toBe(7);
   });
 
   test('borrar puntos, jugadores o la sala pide dos toques separados', async ({ page }) => {

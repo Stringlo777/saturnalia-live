@@ -1,8 +1,11 @@
 import { startSurface } from '../shared/surface';
 import { roomCode, roomEntry } from '../shared/room-entry';
 import { $ } from '../shared/util';
+import { autoFit, relojes } from './fit';
 
 const code = roomCode(), root = $('#stage');
+autoFit(root);
+relojes();
 if (!code) {
   root.classList.add('tv-idle');
   roomEntry(root, true);

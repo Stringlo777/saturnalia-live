@@ -1,4 +1,4 @@
-use crate::bridge::{self, Downmix, Limiter, Receiver, Sender};
+use crate::bridge::{self, Downmix, Limiter, MonitorHighPass, Receiver, Sender};
 use crate::take::{Feed, Take};
 use crate::tuner::Tuner;
 use cpal::{
@@ -177,6 +177,7 @@ fn output_stream<T: SizedSample + FromSample<f32>>(
     let channels = cfg.channels as usize;
     let mut gain = 0.;
     let ramp = 1. / (0.05 * cfg.sample_rate.0 as f32);
+    let mut high_pass = MonitorHighPass::new(cfg.sample_rate.0);
     let mut limiter = Limiter::new(cfg.sample_rate.0);
     d.build_output_stream(
         &cfg,
@@ -185,7 +186,7 @@ fn output_stream<T: SizedSample + FromSample<f32>>(
             let mut limited = false;
             for frame in samples.chunks_exact_mut(channels) {
                 gain += (target - gain) * ramp;
-                let (x, hit) = limiter.sample(receiver.next() * gain);
+                let (x, hit) = limiter.sample(high_pass.sample(receiver.next()) * gain);
                 limited |= hit;
                 spread(frame, x);
             }

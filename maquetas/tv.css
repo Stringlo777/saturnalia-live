@@ -1,0 +1,15 @@
+/* TV: lienzo de 1920×1080 (120rem × 67.5rem). El font-size de <html> lo escala
+   a cualquier pantalla 16:9 sin recortar nada. */
+html { font-size: min(.83333vw, 1.48148vh); }
+html, body { height: 100%; overflow: hidden; }
+body.tv { display: grid; place-items: center; }
+.lienzo { position: relative; width: 120rem; height: 67.5rem; }
+.fondo { position: fixed; inset: 0; }
+
+.cabecera {
+  position: relative; z-index: 1;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-6);
+  padding: 3.25rem var(--e-7) 0;
+  height: 10rem;
+}
+.cabecera .logo { font-size: 2.5rem; }

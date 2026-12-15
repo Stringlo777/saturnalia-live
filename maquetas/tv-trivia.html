@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta · TV · Pregunta de trivia</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="componentes.css">
+<link rel="stylesheet" href="tv.css">
+<style>
+  .ronda { justify-self: center; display: flex; align-items: center; gap: var(--e-4); font-size: var(--t-titulo); white-space: nowrap; }
+  .ronda span { color: var(--texto-suave); }
+  .ronda b { background: var(--oro); color: var(--tinta); font-weight: var(--peso-show); padding: var(--e-1) var(--e-5); border-radius: var(--r-pill); box-shadow: 0 .35rem 0 var(--oro-hondo); }
+
+  .unirse { justify-self: end; display: flex; align-items: center; gap: var(--e-4); background: var(--noche-700); border: .15rem solid var(--noche-linea); border-radius: var(--r-m); padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2); }
+  .unirse img { width: 5rem; height: 5rem; border-radius: var(--r-s); }
+  .unirse small { display: block; font-size: 1.25rem; color: var(--texto-suave); white-space: nowrap; }
+  .unirse strong { display: block; font-size: 1.5rem; font-weight: var(--peso-fuerte); white-space: nowrap; }
+  .unirse .codigo { font-size: 2.75rem; font-weight: var(--peso-show); letter-spacing: .06em; color: var(--oro); line-height: 1; padding-left: var(--e-4); border-left: .15rem solid var(--noche-linea); }
+
+  main { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 33rem; gap: var(--e-6); padding: var(--e-5) var(--e-7) 0; height: 57.5rem; }
+  .centro { display: grid; grid-template-rows: 16.5rem 21.5rem minmax(0, 1fr); gap: var(--e-5); min-width: 0; height: 54rem; }
+
+  /* pregunta + reloj */
+  .pregunta { display: flex; align-items: center; gap: var(--e-6); background: var(--crema); color: var(--tinta); border-radius: var(--r-xl); padding: 0 var(--e-6) 0 var(--e-6); box-shadow: 0 .75rem 0 var(--oro), var(--sombra-panel); }
+  .reloj { --p: 60; flex: none; width: 13rem; height: 13rem; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--resp-a) calc(var(--p) * 1%), #eadfc4 0); position: relative; }
+  .reloj::before { content: ""; position: absolute; inset: 1.1rem; border-radius: 50%; background: var(--tinta); }
+  .reloj span { position: relative; color: var(--blanco); font-size: 6rem; font-weight: var(--peso-show); line-height: 1; }
+  h1 { flex: 1; font-size: var(--t-show); font-weight: var(--peso-show); line-height: 1.1; letter-spacing: -.015em; text-align: center; text-wrap: balance; }
+
+  /* respuestas */
+  .respuestas { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--e-5); }
+  .respuestas li { display: flex; align-items: center; gap: var(--e-5); padding: 0 var(--e-6); font-size: 3.75rem; font-weight: var(--peso-titulo); line-height: 1.1; min-width: 0; }
+  .respuestas .forma { font-size: 4.75rem; filter: drop-shadow(0 .25rem 0 rgb(0 0 0 / .25)); }
+
+  /* quién ya contestó */
+  .quien { background: rgb(41 18 100 / .92); border: .15rem solid var(--noche-linea); border-radius: var(--r-l); padding: var(--e-3) var(--e-4) var(--e-4); display: grid; grid-template-rows: auto 1fr; gap: var(--e-3); min-height: 0; }
+  .quien header { display: flex; align-items: center; gap: var(--e-5); font-size: 1.75rem; font-weight: var(--peso-fuerte); }
+  .quien header b { color: var(--turquesa); font-weight: var(--peso-show); }
+  .barra { flex: 1; height: .9rem; border-radius: var(--r-pill); background: var(--noche-900); overflow: hidden; }
+  .barra i { display: block; height: 100%; width: 76.7%; background: var(--turquesa); border-radius: inherit; }
+  .quien header span { color: var(--oro-claro); font-size: var(--t-grande); }
+  /* las columnas se ajustan al nombre más largo de cada una */
+  .chips { display: grid; grid-template-columns: repeat(10, minmax(max-content, 1fr)); grid-template-rows: repeat(3, 1fr); gap: .375rem; min-height: 0; }
+  .chips li { display: block; align-content: center; text-align: center; max-width: 11rem; border-radius: var(--r-s); font-size: 1.3125rem; line-height: 1.3; font-weight: var(--peso-fuerte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .3125rem; background: var(--turquesa); color: var(--tinta); }
+  .chips li.falta { background: var(--noche-900); color: var(--texto-suave); border: .15rem dashed #8d72dc; font-weight: var(--peso-texto); }
+
+  /* marcador */
+  .marcador { align-self: start; height: 54rem; min-height: 0;display: grid; grid-template-rows: auto 1fr auto; background: linear-gradient(180deg, var(--noche-600), var(--noche-800)); border: .25rem solid var(--oro); border-radius: var(--r-xl); box-shadow: var(--sombra-panel), 0 0 3rem rgb(255 201 40 / .22); padding: var(--e-4); }
+  .marcador h2 { text-align: center; font-size: 2.5rem; font-weight: var(--peso-show); color: var(--oro); text-transform: uppercase; letter-spacing: .08em; padding: var(--e-1) 0 var(--e-3); }
+  .marcador ol { display: grid; grid-template-rows: repeat(10, 1fr); gap: var(--e-2); }
+  .marcador li { display: grid; grid-template-columns: 3rem 2.75rem 1fr auto; align-items: center; gap: var(--e-3); background: var(--noche-900); border-radius: var(--r-m); padding: 0 var(--e-4) 0 var(--e-2); font-size: 1.75rem; font-weight: var(--peso-fuerte); }
+  .marcador li > i { font-style: normal; font-weight: var(--peso-show); text-align: center; color: var(--texto-suave); }
+  .marcador li > span:nth-of-type(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .marcador li > b { font-weight: var(--peso-show); color: var(--oro-claro); }
+  .marcador .avatar { font-size: 1.375rem; }
+  .marcador li:nth-child(-n+3) { color: var(--tinta); font-size: 2rem; }
+  .marcador li:nth-child(-n+3) > i, .marcador li:nth-child(-n+3) > b { color: var(--tinta); }
+  .marcador li:nth-child(-n+3) .avatar { background: var(--blanco); }
+  .marcador li:nth-child(1) { background: var(--oro); }
+  .marcador li:nth-child(2) { background: var(--plata); }
+  .marcador li:nth-child(3) { background: var(--bronce); }
+  .marcador p { text-align: center; font-size: var(--t-grande); color: var(--texto-suave); padding-top: var(--e-3); }
+</style>
+</head>
+<body class="tv escenario">
+<div class="fondo confeti" aria-hidden="true" style="opacity:.55"></div>
+<div class="lienzo">
+  <div class="luces" aria-hidden="true"></div>
+
+  <header class="cabecera">
+    <div class="logo">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1l4.6 11.2L36 8.4l-4.6 11.2L39 28l-12-.9L24 39l-4-10.5L10 36l1.6-11.9L1 20l10.600-4.100L8 5l10 6.600z" fill="#ffc928"/><circle cx="20" cy="20" r="5" fill="#fff7e4"/></svg>
+      ¡Io, Saturnalia!
+    </div>
+    <div class="ronda"><span>Navidad en México</span><b>Pregunta 4 de 12</b></div>
+    <div class="unirse">
+      <img src="img/qr.svg" alt="Código QR para entrar">
+      <div><small>¿Llegas tarde? Entra en</small><strong>saturnalia-live.vercel.app</strong></div>
+      <div class="codigo">NVQK</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="centro" aria-label="Pregunta actual">
+      <div class="pregunta">
+        <div class="reloj" style="--p:60" role="timer" aria-label="Quedan 12 segundos"><span class="num">12</span></div>
+        <h1>¿Qué fruta pequeña y anaranjada lleva el ponche?</h1>
+      </div>
+
+      <ul class="respuestas">
+        <li class="resp resp-a"><span class="forma a" aria-label="Triángulo"></span>Manzana</li>
+        <li class="resp resp-b"><span class="forma b" aria-label="Rombo"></span>Tejocote</li>
+        <li class="resp resp-c"><span class="forma c" aria-label="Círculo"></span>Ciruela pasa</li>
+        <li class="resp resp-d"><span class="forma d" aria-label="Cuadrado"></span>Uva</li>
+      </ul>
+
+      <div class="quien">
+        <header><div><b>23 de 30</b> ya contestaron</div><div class="barra" aria-hidden="true"><i></i></div><span>¡Faltan 7!</span></header>
+        <ul class="chips">
+          <li>Regina</li><li>Don Pepe</li><li>Mateo</li><li>Dani</li><li>Vale</li><li class="falta">Abue Chole</li><li>Tío Beto</li><li>Sofi</li><li>Santi</li><li>Lupita</li>
+          <li>Karla</li><li class="falta">Memo</li><li>Ximena</li><li>Leo</li><li>Paola</li><li>Tía Lety</li><li class="falta">Emi</li><li>Renata</li><li>Chuy</li><li>Iker</li>
+          <li class="falta">Don Rafa</li><li>Mariana</li><li>Nico</li><li>Camila</li><li class="falta">Abue Meño</li><li>Toño</li><li class="falta">Luna</li><li>Fer</li><li class="falta">Doña Mari</li><li>Diego</li>
+        </ul>
+      </div>
+    </section>
+
+    <aside class="marcador" aria-label="Marcador de la trivia">
+      <h2>Marcador</h2>
+      <ol class="num">
+        <li><i>1</i><span class="avatar adultos">R</span><span>Regina</span><b>2,860</b></li>
+        <li><i>2</i><span class="avatar sabios">P</span><span>Don Pepe</span><b>2,710</b></li>
+        <li><i>3</i><span class="avatar chavos">M</span><span>Mateo</span><b>2,590</b></li>
+        <li><i>4</i><span class="avatar adultos">D</span><span>Dani</span><b>2,310</b></li>
+        <li><i>5</i><span class="avatar chavos">V</span><span>Vale</span><b>2,180</b></li>
+        <li><i>6</i><span class="avatar sabios">C</span><span>Abue Chole</span><b>1,950</b></li>
+        <li><i>7</i><span class="avatar adultos">B</span><span>Tío Beto</span><b>1,820</b></li>
+        <li><i>8</i><span class="avatar peques">S</span><span>Sofi</span><b>1,640</b></li>
+        <li><i>9</i><span class="avatar chavos">S</span><span>Santi</span><b>1,590</b></li>
+        <li><i>10</i><span class="avatar adultos">L</span><span>Lupita</span><b>1,430</b></li>
+      </ol>
+      <p>Y 20 más pisándoles los talones</p>
+    </aside>
+  </main>
+</div>
+</body>
+</html>

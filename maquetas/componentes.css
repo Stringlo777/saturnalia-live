@@ -1,0 +1,68 @@
+/* Piezas compartidas entre TV, celular y consola. Requiere tokens.css. */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--fuente);
+  font-weight: var(--peso-texto);
+  color: var(--blanco);
+  background: var(--noche-900);
+  line-height: 1.25;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--turquesa); outline-offset: 3px; }
+ul, ol { list-style: none; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- escenario: reflectores + nieve ---------- */
+.escenario {
+  background:
+    radial-gradient(ellipse 60% 45% at 50% -8%, rgb(122 80 255 / .55), transparent 70%),
+    radial-gradient(ellipse 38% 55% at 4% 108%, rgb(255 58 140 / .30), transparent 70%),
+    radial-gradient(ellipse 38% 55% at 96% 108%, rgb(30 210 200 / .24), transparent 70%),
+    linear-gradient(180deg, var(--noche-800), var(--noche-900) 75%);
+}
+
+/* ---------- serie de luces navideñas ---------- */
+.luces {
+  position: absolute; inset: 0 0 auto 0; height: 2.75rem;
+  background: url("img/luces.svg") repeat-x left top / auto 100%;
+  pointer-events: none;
+}
+
+/* ---------- confeti (capa decorativa, siempre detrás del contenido) ---------- */
+.confeti {
+  position: absolute; inset: 0;
+  background: url("img/confeti.svg") repeat;
+  background-size: 40rem 40rem;
+  pointer-events: none;
+}
+
+/* ---------- logotipo ---------- */
+.logo { display: inline-flex; align-items: center; gap: .35em; font-weight: var(--peso-show); letter-spacing: -.01em; line-height: 1; white-space: nowrap; }
+.logo svg { width: 1.35em; height: 1.35em; flex: none; }
+
+/* ---------- forma de respuesta ---------- */
+.forma { display: inline-block; width: 1em; height: 1em; background: currentColor; flex: none; }
+.forma.a { clip-path: polygon(50% 4%, 100% 94%, 0 94%); }
+.forma.b { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.forma.c { border-radius: 50%; }
+.forma.d { border-radius: 12%; transform: scale(.88); }
+
+.resp { border-radius: var(--r-l); box-shadow: 0 .55rem 0 var(--sombra), inset 0 .15rem 0 rgb(255 255 255 / .28); }
+.resp-a { background: var(--resp-a); color: var(--resp-a-texto); --sombra: var(--resp-a-sombra); }
+.resp-b { background: var(--resp-b); color: var(--resp-b-texto); --sombra: var(--resp-b-sombra); }
+.resp-c { background: var(--resp-c); color: var(--resp-c-texto); --sombra: var(--resp-c-sombra); }
+.resp-d { background: var(--resp-d); color: var(--resp-d-texto); --sombra: var(--resp-d-sombra); }
+
+/* ---------- avatar: inicial sobre el color de su categoría ---------- */
+.avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  background: var(--c, var(--cat-adultos)); color: var(--tinta);
+  font-weight: var(--peso-show); line-height: 1;
+}
+.peques  { --c: var(--cat-peques); }
+.chavos  { --c: var(--cat-chavos); }
+.adultos { --c: var(--cat-adultos); }
+.sabios  { --c: var(--cat-sabios); }

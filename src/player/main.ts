@@ -71,7 +71,7 @@ async function start() {
     connected = true;
   });
   join();
-  setInterval(() => s.net.send({ t: 'hb', from: s.net.id }), 10000);
+  setInterval(() => s.net.send({ t: 'hb', from: s.net.id }), 30_000);   // la consola da por desconectado a los 70 s
 }
 function connect() {
   void start().catch(() => {

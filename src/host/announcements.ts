@@ -114,7 +114,16 @@ export function setupAnnouncements() {
   }
 
   const idleLabel = () => mode.value === 'open' ? 'Abrir micrófono' : 'Mantén pulsado para anunciar';
+  const testNotes = new Set<OscillatorNode>();
+  function stopTestNotes() {
+    for (const note of testNotes) {
+      note.disconnect();
+      note.stop();
+    }
+    testNotes.clear();
+  }
   function silence() {
+    stopTestNotes();
     if (gate && context) { gate.gain.cancelScheduledValues(context.currentTime); gate.gain.setValueAtTime(0, context.currentTime); }
     talk.setAttribute('aria-pressed', 'false');
     talk.textContent = idleLabel();
@@ -314,9 +323,12 @@ export function setupAnnouncements() {
   stop.onclick = () => disconnect('Audio desconectado.');
   tone.onclick = () => {
     if (!context || !bus) return;
+    silence();
     // Dos notas, tras un respiro: las bocinas Bluetooth se comen el principio.
     for (const [hz, delay] of [[660, 0.2], [880, 0.55]]) {
       const osc = context.createOscillator(), level = context.createGain(), t = context.currentTime + delay;
+      testNotes.add(osc);
+      osc.onended = () => { testNotes.delete(osc); osc.disconnect(); level.disconnect(); };
       osc.frequency.value = hz;
       level.gain.setValueAtTime(0, t); level.gain.linearRampToValueAtTime(0.18, t + 0.02);
       level.gain.setValueAtTime(0.18, t + 0.23); level.gain.linearRampToValueAtTime(0, t + 0.35);
@@ -326,6 +338,7 @@ export function setupAnnouncements() {
   };
   function announce() {
     if (!gate || !context || talk.disabled || interrupted || blocked()) return;
+    stopTestNotes();
     gate.gain.setTargetAtTime(volume.valueAsNumber / 100, context.currentTime, 0.005);
     talk.setAttribute('aria-pressed', 'true'); talk.textContent = mode.value === 'open' ? 'Silenciar micrófono' : 'Suelta para silenciar';
     indicator.textContent = 'Al aire'; status.textContent = mode.value === 'open' ? 'Manos libres al aire. Pulsa Silenciar micrófono o presiona Escape.' : 'Anuncio en vivo. Suelta para silenciar.';

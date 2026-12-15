@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="44" viewBox="0 0 480 44">
+  <path d="M0 4 Q60 22 120 4 T240 4 T360 4 T480 4" fill="none" stroke="#2f7d58" stroke-width="3"/>
+  <g stroke-width="0">
+    <g transform="translate(30 11) rotate(12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#ff4d6d"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#ff4d6d" opacity=".22"/></g>
+    <g transform="translate(90 11) rotate(-12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#ffc928"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#ffc928" opacity=".22"/></g>
+    <g transform="translate(150 11) rotate(12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#45e6d8"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#45e6d8" opacity=".22"/></g>
+    <g transform="translate(210 11) rotate(-12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#7cf0a0"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#7cf0a0" opacity=".22"/></g>
+    <g transform="translate(270 11) rotate(12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#ff5fa2"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#ff5fa2" opacity=".22"/></g>
+    <g transform="translate(330 11) rotate(-12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#ffc928"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#ffc928" opacity=".22"/></g>
+    <g transform="translate(390 11) rotate(12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#6ea8ff"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#6ea8ff" opacity=".22"/></g>
+    <g transform="translate(450 11) rotate(-12)"><rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2f7d58"/><ellipse cx="0" cy="17" rx="8" ry="11" fill="#ff4d6d"/><ellipse cx="0" cy="17" rx="14" ry="17" fill="#ff4d6d" opacity=".22"/></g>
+  </g>
+</svg>

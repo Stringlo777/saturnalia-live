@@ -20,3 +20,11 @@
 
 #save-state{font-size:13px;opacity:.8}
 #save-state[data-state=bad]{opacity:1;font-weight:700;background:#fff3d6;color:#7a1522;border-radius:5px;padding:6px 10px}
+
+.paso { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem;padding:1rem;margin:.6rem 0 1rem;border:1px solid currentColor;border-radius:1rem }
+.paso[hidden],.paso button[hidden],.paso p:empty {display:none}
+.paso small,.paso strong {display:block}
+.paso strong {font-size:clamp(1.05rem,2vw,1.45rem);overflow-wrap:anywhere}
+.paso p {margin:.4rem 0}
+.paso button {grid-column:1/-1;min-height:44px}
+@media(max-width:500px){.paso{grid-template-columns:1fr}}

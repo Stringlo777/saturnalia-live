@@ -5,7 +5,7 @@
 <meta property="og:description" content="Entra con tu celular: 20 juegos, puntos en vivo y diplomas. ¡Que gane el mejor!"><meta property="og:image" content="https://saturnalia-live.vercel.app/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Saturnalia">
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Poppins:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles/tokens.css">
 <link rel="stylesheet" href="/src/styles/base.css"><link rel="stylesheet" href="/src/styles/themes.css"><link rel="stylesheet" href="/src/styles/estacion.css"><link rel="stylesheet" href="/src/styles/theme2.css"><link rel="stylesheet" href="/src/styles/arena.css"><link rel="stylesheet" href="/src/styles/host-errores.css"></head><body class="arena host-view" data-theme="aurora">
 <main id="boot"><h2 id="boot-title">Abriendo la consola…</h2><div id="boot-body"><p class="boot-late">Esto no debería tardar tanto. Revisa la conexión y <a href="">recarga la página</a>. Plan B: ejecuta <code>npm run local</code> en la laptop.</p></div></main>
 <div id="crash" role="alert" hidden><p><b>Algo falló en «<span id="crash-game"></span>».</b> Los puntos no se pierden. Puedes seguir o volver al lobby.</p><div class="row"><button data-h="crash-ok">Seguir</button><button data-h="crash-lobby" class="pri">Volver al lobby</button></div><details><summary>Detalle técnico</summary><code id="crash-detail"></code></details></div>
@@ -16,6 +16,11 @@
 <button class="pri" data-h="next" id="nextBtn" title="Atajo: N">Siguiente juego →</button><button class="gold" data-h="tv">Abrir pantalla TV ↗</button><button data-h="undo" title="Atajo: U">↩ Deshacer último</button><button data-h="csv">⬇ CSV</button></header>
 <div class="cols"><div>
   <div class="card" id="curCard"><span class="section-label">En juego</span>
+    <section id="paso" class="paso" aria-label="Guía de conducción" hidden>
+      <div><small>Ahora</small><strong id="paso-ahora"></strong></div>
+      <div><small>Siguiente</small><strong id="paso-sigue"></strong><p id="paso-texto"></p><p id="paso-di"></p></div>
+      <button type="button" class="pri" id="paso-accion"></button>
+    </section>
     <details id="change-activity"><summary>Cambiar el plan</summary>
       <button data-h="leave">Salir al lobby y conservar puntos</button>
       <label>Actividad <select id="discard-game"></select></label>

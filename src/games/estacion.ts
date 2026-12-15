@@ -5,7 +5,7 @@ import { esc, CATC, shuffle } from '../shared/util';
 import { sfx } from '../shared/audio';
 import { btn, cd, sbtn } from './helpers';
 import { DEFS, PTS, PTS_FINAL, pad2, type Def } from './guia';
-import type { Game, HostCtx, View } from './types';
+import type { Game, HostCtx, Paso, View } from './types';
 
 /** Ganchos que usan los juegos con una parte digital propia (bingo, caja fuerte, botón de canción, baile congelado). */
 export interface Extra {
@@ -18,6 +18,8 @@ export interface Extra {
   play?(g: any, v: View): string | undefined;
   mount?(root: HTMLElement, g: any, v: View): void;
   raw?(root: HTMLElement, m: any, v: View): void;
+  /** Paso propio del juego digital; si devuelve algo, manda sobre el genérico. */
+  paso?(c: HostCtx, g: any, def: Def): Paso | undefined;
   /** Oculta el capturador de marcas / orden (cuando el juego digital ya lo hace solo). */
   hideEntry?: boolean;
   volatile?: string[];
@@ -81,7 +83,7 @@ const canAward = (def: Def, g: any, ranked: string[]) => !!ranked.length && !g.d
 export const ptsChips = (def: Def) => `<span class="pts">${ptsOf(def).join(' · ')}${def.n === 14 ? ' (doble)' : ''}</span>`;
 export const estHead = (def: Def, right = '') =>
   `<div class="est-h"><div class="est-n">${pad2(def.n)}</div><div class="est-t"><h1>${def.icon} ${esc(def.name)}</h1>
-    <div class="est-c"><span>${esc(def.block)}</span><span>${esc(def.fmt)}</span><span>⏱ ${def.mins} min</span>${ptsChips(def)}</div></div>${right}</div>`;
+    <div class="est-c"><span>${esc(def.block)}</span>${def.fmt !== def.block ? `<span>${esc(def.fmt)}</span>` : ''}<span>⏱ ${def.mins} min</span>${ptsChips(def)}</div></div>${right}</div>`;
 export const stepsBlock = (def: Def, cls = '') =>
   `<div class="steps ${cls}">${def.steps.map(([e, t], i) => `<div class="stp" style="--i:${i}"><div class="stp-n">${i + 1}</div><div class="stp-e">${e}</div><p>${esc(t)}</p></div>`).join('')}</div>`;
 export const ringHtml = (g: any, v: View) => {
@@ -214,12 +216,51 @@ export function makeStation(def: Def, ex: Extra = {}): Game {
       }
       const vote = def.vote !== undefined ? `<section class="vote-control">${g.vote ? `<p role="status"><b>${g.vote.open ? 'Votación abierta' : 'Votación cerrada'}</b> · <span data-vote-count></span> de ${names.length} votos</p>` : ''}
         ${g.vote?.open ? btn('vclose', def.vote && !g.voted ? `Cerrar y dar +${def.vote} al top 3` : 'Cerrar votación', 'gold') : btn('vopen', g.voted ? '🗳️ Votar otra vez (sin más puntos)' : '🗳️ Abrir votación del público')}</section>` : '';
-      return `<p class="mc">${esc(mcLine(def))}</p>${timer}${rounds}${finalPanel}${vote}${ex.panel?.(c, g) ?? ''}${entry}
+      return `${timer}${rounds}${finalPanel}${vote}${ex.panel?.(c, g) ?? ''}${entry}
         <h3>Ranking</h3>${ids.length ? ids.slice(0, 5).map((x, i) => `<div class="pl"><span>${i + 1}. ${esc(c.nm(x))}</span><b>+${ptsOf(def)[i]}${def.met === 'time' || def.met === 'count' || def.met === 'score' ? ` · ${esc(fmtVal(def, g.marks[x]))}` : ''}</b></div>`).join('') : '<p class="mute">Aún no hay resultados.</p>'}
         <div class="row">${btn('podio', `🏆 Registrar podio (${ptsOf(def).join('·')})`, 'pri', '', !canAward(def, g, ids))}${btn('reset', 'Reiniciar juego')}</div>
         ${ids.length && !canAward(def, g, ids) ? btn('earlyPodium', 'Cerrar con el ranking actual…') : ''}
         ${prize}
+        <details class="mc"><summary>Guion para leer en voz alta</summary><p>${esc(mcLine(def))}</p></details>
         <details class="mute"><summary>Reglas completas · materiales · ajustes</summary><ol>${def.full.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><p><b>Materiales:</b> ${def.mat.map(esc).join(' · ')}</p><p><b>Peques:</b> ${esc(def.peques)}</p><p><b>Mayores:</b> ${esc(def.mayores)}</p><p><b>Tip:</b> ${esc(def.tip)}</p></details>`;
+    },
+    paso(c, g) {
+      const own = ex.paso?.(c, g, def);
+      if (own) return own;
+      const ids = rank(def, g, (x) => !!c.room.players[x]);
+      const top = ids.slice(0, 3).map((x) => c.nm(x));
+      const podioDi = top.length ? `El podio es: ${top.map((n, i) => `${['primero', 'segundo', 'tercero'][i]} ${n}`).join(', ')}. ¡Un aplauso!` : '¡Un aplauso para todos!';
+      const turn = g.turn ?? 0, total = g.rounds?.length ?? 0;
+      const pts = ptsOf(def).join('·');
+      if (g.vote?.open) return { ahora: 'Votación abierta', accion: { a: 'vclose' }, sigue: 'Cerrar la votación', texto: def.vote && !g.voted ? `Los 3 más votados suman +${def.vote}.` : 'Se cierra y la TV deja de mostrar votos.', di: 'Último aviso: ¡voten ya en su celular!', luego: 'Registrar el podio' };
+      if (g.done) {
+        if (!g.part) return { ahora: 'Podio registrado', accion: { a: 'part' }, sigue: 'Sumar la participación', texto: `+${mult(def)} a quienes jugaron y no entraron al podio.`, di: '¡Y gracias a todos los que jugaron! Cada quien se lleva su puntito de participación.', luego: 'Pasar al siguiente juego' };
+        return { ahora: 'Juego terminado', accion: 'next' };
+      }
+      if (g.ph === 'run') return { ahora: def.met === 'elim' || def.met === 'order' ? 'En juego' : 'Corre el tiempo', reloj: g.ends, espera: 'Corre el tiempo…', sigue: 'Anotar el resultado', texto: 'Cuando suene el tiempo, anota la marca de quien jugó.', di: '¡Ya! Tienen el tiempo corriendo.', avance: total ? [Math.min(turn + 1, total), total] : undefined };
+      const names: string[] = [...(g.finalists ?? c.ids())];
+      const slots = finalSlots(def, g, ids, names);
+      const duration = g.finalists && def.n === 10 ? 20 : def.timer;
+      const can = canAward(def, g, ids);
+      const cur: string[] = g.rounds?.[turn]?.filter((id: string) => c.room.players[id]) ?? [];
+      const captured = def.met === 'order' ? cur.filter((id) => g.order.includes(id)).length : def.met === 'elim' ? cur.filter((id) => g.out.includes(id)).length : cur.filter((id) => Number.isFinite(g.marks[id])).length;
+      const podio = (ahora: string): Paso => ({ ahora, accion: { a: 'podio' }, sigue: 'Registrar el podio', texto: `Se suman ${pts} puntos y la TV muestra el podio.`, di: podioDi, luego: 'Sumar la participación' });
+      if (g.finalists) {
+        if (duration && g.ph === 'idle' && !ids.length) return { ahora: 'Gran final', accion: { a: 'timer', v: String(duration) }, sigue: `Cronómetro de ${duration} s`, texto: 'La TV muestra el reloj.', di: `Gran final: ${g.finalists.map((x: string) => c.nm(x)).join(', ')}. En sus marcas… ¡ya!`, luego: 'Anotar las marcas y registrar el podio' };
+        return podio(can ? 'Final · lista para cerrar' : 'Final · anota los resultados');
+      }
+      if (def.group && !g.rounds) return { ahora: 'Antes de empezar', accion: { a: 'rounds' }, sigue: `Armar rondas de ${def.group}`, texto: 'Reparte a todos en grupos mezclando edades.', di: 'Vamos a armar grupos mezclando edades. Cuando oigan su nombre, pasan a la pista.', luego: duration ? 'Cronómetro del primer grupo' : 'Llamar al primer grupo' };
+      if (g.rounds) {
+        const di = `Grupo ${turn + 1}, a la pista: ${cur.slice(0, 6).map((x) => c.nm(x)).join(', ')}.`;
+        if (turn >= total) return slots.length ? { ahora: 'Clasificatorias terminadas', accion: { a: 'final' }, sigue: 'Llamar a la final', texto: 'Los mejores de cada grupo juegan la gran final.', di: 'Se acabaron las clasificatorias. Pasan a la gran final los mejores de cada grupo.', luego: 'Anotar la final' } : podio('Turnos terminados');
+        if (duration && g.ph === 'idle' && !captured) return { ahora: `Grupo ${turn + 1} de ${total}`, accion: { a: 'timer', v: String(duration) }, sigue: `Cronómetro de ${duration} s`, texto: 'La TV muestra el reloj del grupo.', di: `${di} En sus marcas… ¡ya!`, luego: 'Anotar las marcas', avance: [turn + 1, total] };
+        const last = turn + 1 === total;
+        return { ahora: `Grupo ${turn + 1} de ${total}${captured ? ` · ${captured} anotados` : ''}`, accion: { a: 'turn', v: String(turn + 1) }, sigue: last ? 'Cerrar el último turno' : `Llamar al grupo ${turn + 2}`, texto: last ? 'Terminan los turnos y se arma la final.' : 'La TV pasa al siguiente grupo.', di: last ? '¡Último grupo listo! Un aplauso para todos.' : `Gracias, grupo ${turn + 1}. Grupo ${turn + 2}, ¡a la pista!`, luego: last ? (slots.length ? 'Llamar a la final' : 'Registrar el podio') : `Grupo ${turn + 3 <= total ? turn + 3 : 'final'}`, avance: [turn + 1, total] };
+      }
+      if (def.met === 'elim' && !g.alive.length && !g.out.length) return { ahora: 'Antes de empezar', accion: { a: 'begin' }, sigue: 'Empezar: todos en pie', texto: 'Anota quién va quedando fuera.', di: 'Todos de pie. Quien se mueva, hable o se ría, sale.', luego: 'Anotar eliminados' };
+      if (slots.length && ids.length >= slots.length && !(duration && g.ph === 'idle' && ids.length < slots.length)) return { ahora: 'Clasificatoria', accion: { a: 'final' }, sigue: 'Llamar a la final', texto: 'Pasan a la final los mejores de la clasificatoria.', di: `Pasan a la gran final: ${slots.map((s) => c.nm(s.selected)).filter(Boolean).join(', ')}.`, luego: 'Anotar la final' };
+      if (duration && g.ph === 'idle') return { ahora: 'Siguiente intento', accion: { a: 'timer', v: String(duration) }, sigue: `Cronómetro de ${duration} s`, texto: 'La TV muestra el reloj.', di: 'En sus marcas… ¡listos… ya!', luego: 'Anotar la marca y registrar el podio' };
+      return podio(can ? 'Lista para cerrar' : 'Anota los resultados');
     },
     act(c, g, a, v) {
       if (a === 'reopen' && g.done && g.edition != null) {
@@ -325,7 +366,7 @@ export function makeStation(def: Def, ex: Extra = {}): Game {
       else if (g.rounds) body = `<div class="est-split">${stepsBlock(def, 'compact')}${roundsGrid(g, v)}</div>`;
       else if (ids.length) body = `<div class="est-split">${stepsBlock(def, 'compact')}<div class="rks"><h3>${def.met === 'elim' ? 'Siguen en pie' : 'Ranking en vivo'}</h3>${rankList(def, g, v, ids)}</div></div>`;
       else body = stepsBlock(def);
-      return `<div class="est">${estHead(def, right)}<div class="est-b">${body}</div><div class="est-f">🏆 ${esc(def.win)}</div></div>`;
+      return `<div class="est">${estHead(def, right)}<div class="est-b" data-fit>${body}</div><div class="est-f">🏆 ${esc(def.win)}</div></div>`;
     },
     play(g, v) {
       const me = v.pub.players[v.me], cat = me?.c;
