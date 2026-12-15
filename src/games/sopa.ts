@@ -5,13 +5,13 @@ import type { Game, View } from './types';
 
 const N = 11, SECS = 120000;
 const DIRS = [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1], [-1, 1]];
-/** Misma semilla ⇒ mismo tablero en TV y en todos los celulares. */
-export function makeGrid(seed: number, words: string[], complete = true) {
+/** Reconstruye el tablero a partir de su semilla y conserva el algoritmo de las rondas guardadas. */
+export function makeGrid(seed: number, words: string[], complete = true, personal = false) {
   const r = rng(seed), g: string[][] = Array.from({ length: N }, () => Array(N).fill(''));
   for (const w of words) {
     let placed = false;
     for (let t = 0; t < 200; t++) {
-      const [dr, dc] = DIRS[Math.floor(r() * 5)], R = Math.floor(r() * N), C = Math.floor(r() * N);
+      const [dr, dc] = DIRS[Math.floor(r() * (personal ? DIRS.length : 5))], R = Math.floor(r() * N), C = Math.floor(r() * N);
       const er = R + dr * (w.length - 1), ec = C + dc * (w.length - 1);
       if (er < 0 || er >= N || ec < 0 || ec >= N) continue;
       if ([...w].some((ch, i) => g[R + dr * i][C + dc * i] && g[R + dr * i][C + dc * i] !== ch)) continue;
@@ -31,8 +31,8 @@ export function makeGrid(seed: number, words: string[], complete = true) {
       break;
     }
   }
-  const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  return g.map((row) => row.map((ch) => ch || L[Math.floor(r() * 26)]));
+  const L = personal ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÑ' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  return g.map((row) => row.map((ch) => ch || L[Math.floor(r() * L.length)]));
 }
 const grupos = [
   ['RENO', 'ÁRBOL', 'BELÉN', 'MAGOS', 'ÁNGEL', 'NIEVE', 'ROSCA', 'LUCES'],
@@ -62,7 +62,7 @@ function seleccionValida(gr: string[][], word: string, extremos: unknown) {
   return linea === word || [...linea].reverse().join('') === word;
 }
 
-const grid = (g: any) => makeGrid(g.seed, g.words, g.gridVersion >= 2);
+const grid = (g: any) => makeGrid(g.seed, g.words, g.gridVersion >= 2, g.gridVersion === 3);
 const cells = (gr: string[][], found: Set<string>, words: string[]) => `<div class="sopa" id="sopa" style="--n:${N}">${gr.map((row, r) => row.map((ch, c) => `<i data-r="${r}" data-c="${c}">${ch}</i>`).join('')).join('')}</div>`;
 
 export const sopa: Game = {
