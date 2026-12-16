@@ -2,10 +2,13 @@
 // para el endpoint /__net: la consola arma el QR con la IP real en vez de «localhost».
 import os from 'node:os';
 
-export function lanIps() {
+const virtual = /vEthernet|Hyper-V|WSL|Docker|VMware|VirtualBox|Wi-Fi Direct|Local Area Connection\*/i;
+const wifi = /^(wi-?fi|wlan|wlp|wireless|airport)/i;
+
+export function lanIps(interfaces = os.networkInterfaces()) {
   const out = [];
-  for (const [name, list] of Object.entries(os.networkInterfaces())) {
-    if (/^(lo|docker|veth|br-|virbr|vmnet|vboxnet|podman|cni)/i.test(name)) continue;
+  for (const [name, list] of Object.entries(interfaces)) {
+    if (/^(lo|docker|veth(?!ernet)|br-|virbr|vmnet|vboxnet|podman|cni)/i.test(name)) continue;
     for (const i of list ?? []) {
       if (i.family !== 'IPv4' || i.internal) continue;
       const [a, b] = i.address.split('.').map(Number);
@@ -13,11 +16,11 @@ export function lanIps() {
       const vpn = a === 100 && b >= 64 && b <= 127;                 // Tailscale / CGNAT
       if (a === 169) continue;                                       // sin DHCP
       out.push({ ip: i.address, name, kind: priv ? 'lan' : vpn ? 'vpn' : 'other',
-        label: priv ? (/^(w|wl)/i.test(name) ? 'Wi-Fi' : 'Red local') : vpn ? 'Tailscale (solo tus dispositivos)' : 'Otra red' });
+        label: priv ? (virtual.test(name) ? 'Red virtual' : wifi.test(name) ? 'Wi-Fi' : 'Red local') : vpn ? 'Tailscale (solo tus dispositivos)' : 'Otra red' });
     }
   }
-  const rank = { lan: 0, other: 1, vpn: 2 };
-  return out.sort((x, y) => rank[x.kind] - rank[y.kind]);
+  const rank = entry => virtual.test(entry.name) ? 4 : entry.kind === 'lan' ? (wifi.test(entry.name) ? 0 : 1) : entry.kind === 'other' ? 2 : 3;
+  return out.sort((x, y) => rank(x) - rank(y));
 }
 /** Devuelve true si atendió la petición. */
 export function netHandler(req, res) {
