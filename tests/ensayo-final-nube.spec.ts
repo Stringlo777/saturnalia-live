@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test';
 test('32 invitados en producción en una sala exclusiva de ensayo', async ({browser})=>{
- test.setTimeout(480000);
+ test.setTimeout(900000);
  const origin='https://saturnalia-live.vercel.app';
  const hostCtx=await browser.newContext();
  const host=await hostCtx.newPage(), tv=await hostCtx.newPage();
@@ -14,6 +14,7 @@ test('32 invitados en producción en una sala exclusiva de ensayo', async ({brow
   await tv.goto(origin+'/tv?c='+code);
   let limited=false;
   for(let i=0;i<32;i++){
+   if (i > 0) await new Promise(resolve => setTimeout(resolve, 12500));
    const context=await browser.newContext({viewport:{width:390,height:800}});
    const page=await context.newPage();
    page.on('response',r=>{if(r.status()===429)limited=true});
@@ -37,7 +38,7 @@ test('32 invitados en producción en una sala exclusiva de ensayo', async ({brow
   await expect(tv.locator('#tbar .tb i').first()).toHaveText('3',options);
   await host.locator('[data-h=play][data-v=g11]').first().click();
   await host.locator('#cur [data-a=start]').click();await host.locator('#cur [data-a=next]').click();
-  for (const page of guests) await page.locator('[data-s=ans]').first().click();
+  await Promise.all(guests.map(page=>page.locator('[data-s=ans]').first().click()));
   for(let i=guests.length;i<32;i++){
    const r=host.locator('#plist .pl').filter({has:host.getByRole('button',{name:'Editar a Ensayo '+(i+1),exact:true})});
    await r.getByText('Jugar aquí').click();await seat.locator('[data-s=ans]').first().click();await host.locator('[data-h=seat-close]').click();
