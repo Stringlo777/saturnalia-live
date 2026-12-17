@@ -7,7 +7,7 @@ import type { Game, Paso } from './types';
 export const lobby: Game = {
   id: 'lobby', name: 'Bienvenida y lobby', icon: '🎄', theme: 'aurora', mins: 10, blurb: 'Pantalla de bienvenida con QR y discurso de apertura',
   init: () => ({}),
-  paso: (): Paso => ({ ahora: 'Bienvenida', accion: 'next', di: '¡Io, Saturnalia! Ya estamos todos. Empezamos con el primer juego.' }),
+  paso: (): Paso => ({ ahora: 'Bienvenida', accion: 'next', di: 'Miren la tele, que ahí viene el primer juego. ¡Que empiece la fiesta!' }),
   panel: () => `<p>Muestra la TV: aparece el QR y los nombres entran con animación.</p>
     ${bienvenida}
     <div class="row">${btn('resetPts', 'Reiniciar puntos')}${btn('clearPlayers', 'Borrar jugadores')}${btn('party', '🎉 Confeti', 'gold')}</div>`,
