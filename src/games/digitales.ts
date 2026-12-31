@@ -4,7 +4,7 @@
 import { esc, rng, shuffle, pick } from '../shared/util';
 import { sfx } from '../shared/audio';
 import { btn, sbtn } from './helpers';
-import { BINGO, CANCIONES_G, DEFS, GRINCH, RETOS_BAILE } from './guia';
+import { BINGO_BUSCAR, BINGO_RETOS, CANCIONES_G, DEFS, GRINCH, RETOS_BAILE } from './guia';
 import { makeStation, rankList, roundsGrid, stepsBlock } from './estacion';
 import type { Game, View } from './types';
 
@@ -17,9 +17,14 @@ const store = {
 
 // ---------- 04 · Bingo humano: tarjeta digital de 4×4 en cada celular ----------
 const LINES = [...Array(4)].flatMap((_, i) => [[0, 1, 2, 3].map((j) => i * 4 + j), [0, 1, 2, 3].map((j) => j * 4 + i)]).concat([[0, 5, 10, 15], [3, 6, 9, 12]]);
-const cardOf = (pid: string) => shuffle(BINGO, rng(hash(pid))).slice(0, 16);
+/** Casillas de mini reto: toda fila, columna y diagonal lleva 2 de buscar y 2 retos. */
+const RETO_AT = [0, 1, 6, 7, 10, 11, 12, 13];
+const cardOf = (pid: string) => {
+  const r = rng(hash(pid)), buscar = shuffle(BINGO_BUSCAR, r), retos = shuffle(BINGO_RETOS, r);
+  return Array.from({ length: 16 }, (_, i) => { const reto = RETO_AT.includes(i); return { reto, t: (reto ? retos : buscar).pop()! }; });
+};
 const hasLine = (m: boolean[]) => LINES.some((l) => l.every((i) => m[i]));
-const bingoKey = (g: any, v: View) => `bingo-${v.pub.code}-${v.me}${g.edition ? '-' + g.edition : ''}`;
+const bingoKey = (g: any, v: View) => `bingo-an-${v.pub.code}-${v.me}${g.edition ? '-' + g.edition : ''}`;
 
 export const bingo: Game = makeStation(def(4), {
   hideEntry: true,
@@ -28,33 +33,33 @@ export const bingo: Game = makeStation(def(4), {
     if (m.t !== 'bingo' || g.order.includes(pid) || g.claims.includes(pid)) return;
     g.claims.push(pid); g.rej = g.rej.filter((x: string) => x !== pid); sfx.tone(988, .3, 'square', .12); c.push();
   },
-  panel: (c, g) => `<h3>Bingos por validar</h3>${g.claims.length ? g.claims.map((id: string) => `<div class="pl"><span>🔔 ${esc(c.nm(id))}</span><span class="row">${btn('bok', '✓ Válido', 'gold', id)}${btn('bno', '✗ No', '', id)}</span></div>`).join('') : '<p class="mute">Nadie ha cantado bingo todavía. Para validar: que presente a una persona que firmó y cuente qué descubrió.</p>'}`,
+  panel: (c, g) => `<h3>Bingos por validar</h3>${g.claims.length ? g.claims.map((id: string) => `<div class="pl"><span>🔔 ${esc(c.nm(id))}</span><span class="row">${btn('bok', '✓ Válido', 'gold', id)}${btn('bno', '✗ No', '', id)}</span></div>`).join('') : '<p class="mute">Nadie ha cantado bingo todavía. Para validar: que presente a una persona que firmó y repitan un reto de su línea.</p>'}`,
   act(c, g, a, v) {
-    if (a === 'bok') { g.claims = g.claims.filter((x: string) => x !== v); if (!g.order.includes(v)) g.order.push(v); sfx.good(); return true; }
+    if (a === 'bok') { g.claims = g.claims.filter((x: string) => x !== v); if (!g.order.includes(v)) { g.order.push(v); c.bcast({ t: 'party' }); } sfx.good(); return true; }
     if (a === 'bno') { g.claims = g.claims.filter((x: string) => x !== v); if (!g.rej.includes(v)) g.rej.push(v); sfx.bad(); return true; }
     return false;
   },
   tv: (g, v) => {
     const d = def(4);
-    const claims = g.claims.map((id: string) => `<div class="ticker pop">🔔 <b>${esc(v.pub.players[id]?.n ?? '')}</b> dice ¡BINGO! · esperando al juez…</div>`).join('');
+    const claims = g.claims.map((id: string) => `<div class="ticker pop">🔔 <b>${esc(v.pub.players[id]?.n ?? '')}</b> canta ¡FELIZ AÑO! · esperando al juez…</div>`).join('');
     const ids = g.order.filter((x: string) => v.pub.players[x]);
-    return `<div class="est-split">${stepsBlock(d, 'compact')}<div class="rks"><h3>Bingos válidos</h3>${claims}${ids.length ? rankList(d, g, v, ids) : '<p class="mute big">Todavía nadie…<br>¡a buscar firmas!</p>'}</div></div>`;
+    return `<div class="est-split">${stepsBlock(d, 'compact')}<div class="rks"><h3>Bingos válidos</h3>${claims}${ids.length ? rankList(d, g, v, ids) : claims ? '' : '<p class="mute big">Todavía nadie…<br>¡a buscar gente y cumplir retos!</p>'}</div></div>`;
   },
   play(g, v) {
     const card = cardOf(v.me), key = bingoKey(g, v);
-    const m: boolean[] = v.local.bm ?? (v.local.bm = store.get(key) ?? Array(16).fill(false));
+    const m: boolean[] = v.local.ban ?? (v.local.ban = store.get(key) ?? Array(16).fill(false));
     const k = g.order.indexOf(v.me), line = hasLine(m);
     const state = k >= 0 ? `<div class="mine gold pop">🎉 ¡Bingo válido! Lugar <b>#${k + 1}</b></div>`
-      : g.claims.includes(v.me) ? `<div class="mine">⏳ Corre con el juez y cuéntale a quién conociste…</div>`
-      : g.rej.includes(v.me) ? `<div class="mine out">El juez dice que aún no · sigue buscando firmas</div>` : '';
-    return `${state}<div class="bgrid">${card.map((t, i) => `<button class="bc ${m[i] ? 'on' : ''} ${line && LINES.some((l) => l.includes(i) && l.every((j) => m[j])) ? 'win' : ''}" data-i="${i}" aria-pressed="${m[i]}">${m[i] ? '<em aria-hidden="true">✓</em>' : ''}<span>${esc(t)}</span></button>`).join('')}</div>
-      <p class="mute">Toca una casilla cuando esa persona te la firme. ${m.filter(Boolean).length}/16</p>
-      ${line && k < 0 ? `<button class="pri bingo-btn" data-s="bingo" ${g.claims.includes(v.me) ? 'disabled' : ''}>🎉 ¡SATURNALIA!</button>` : ''}`;
+      : g.claims.includes(v.me) ? `<div class="mine">⏳ Ve con el juez y lleva a alguien de tu línea…</div>`
+      : g.rej.includes(v.me) ? `<div class="mine out">El juez dice que aún no · sigue completando casillas</div>` : '';
+    return `${state}<div class="bkey"><span>🔎 Encuentra a alguien que…</span><span class="bk-reto">⚡ Hagan juntos…</span></div><div class="bgrid">${card.map(({ t, reto }, i) => `<button class="bc ${reto ? 'bc-reto' : ''} ${m[i] ? 'on' : ''} ${line && LINES.some((l) => l.includes(i) && l.every((j) => m[j])) ? 'win' : ''}" data-i="${i}" aria-pressed="${m[i]}" aria-label="${reto ? 'Reto' : 'Buscar'}: ${esc(t)}"><small aria-hidden="true">${reto ? '⚡' : '🔎'}</small>${m[i] ? '<em aria-hidden="true">✓</em>' : ''}<span>${esc(t)}</span></button>`).join('')}</div>
+      <p class="mute">Una persona distinta por casilla; tócala al cumplirla. ${m.filter(Boolean).length}/16</p>
+      ${line && k < 0 ? `<button class="pri bingo-btn" data-s="bingo" ${g.claims.includes(v.me) ? 'disabled' : ''}>🥂 ¡FELIZ AÑO!</button>` : ''}`;
   },
   mount(root, g, v) {
     const key = bingoKey(g, v);
     root.querySelectorAll<HTMLElement>('.bc').forEach((el) => {
-      el.onclick = () => { const m: boolean[] = v.local.bm; const i = +el.dataset.i!; m[i] = !m[i]; store.set(key, m); navigator.vibrate?.(15); v.rerender(); };
+      el.onclick = () => { const m: boolean[] = v.local.ban; const i = +el.dataset.i!; m[i] = !m[i]; store.set(key, m); navigator.vibrate?.(15); v.rerender(); };
     });
   },
 });

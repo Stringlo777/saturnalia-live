@@ -36,11 +36,11 @@ export const DEFS: Def[] = [
     full: ['Clasificatorias durante la noche: mesas de 5, una partida cada una.', 'Cada jugador golpea con cuidado un bloque por turno. Quien tumba al pingüino queda fuera.', 'Gana la mesa quien dio el último golpe antes de la caída y pasa a la final.', 'Gran final con los ganadores de cada mesa: partidas seguidas; en cada una sale quien lo tumba.', 'Sigue hasta que quede una sola persona en pie.'],
     mat: ['Juego de romper hielo con pingüino', 'Mesa visible', 'Un juez'],
     win: 'Orden de eliminación de la final: 10·7·5·3·3.', peques: 'Tienen su propia mesa; su ganador también va a la final.', mayores: 'Pueden elegir el bloque y pedir a alguien que golpee por ellos.', tip: 'Quienes miran cuentan 10 segundos en voz alta: nadie puede tardar más.' },
-  { n: 4, name: 'Bingo humano', icon: '🕵️', theme: 'aurora', block: 'Rompehielos', fmt: 'Todos contra todos', mins: 8, met: 'order', unit: '',
-    steps: [['📱', 'Tu tarjeta digital está en tu celular'], ['🤝', 'Busca a alguien para cada casilla'], ['🎉', '4 en línea: ¡toca SATURNALIA!']],
-    full: ['Cada quien recibe su tarjeta (aquí, en el celular).', 'Busca a una persona distinta para cada casilla y pídele que te «firme» (marcas la casilla).', 'Nadie puede firmar dos veces la misma tarjeta.', 'Al completar 4 en línea, toca el botón y corre con el juez.', 'Para validar, presenta a una de las personas que firmó y cuenta qué descubriste.'],
-    mat: ['Celulares'],
-    win: 'Los 5 primeros bingos válidos ganan 10·7·5·3·3.', peques: 'Van con un adulto que les lee; el adulto no gana por ellos.', mayores: 'Juegan sentados: los demás van a buscarlos.', tip: 'Es el arranque perfecto: obliga a hablar con quien no conoces.' },
+  { n: 4, name: 'Bingo humano de Año Nuevo', icon: '🥂', theme: 'anonuevo', block: 'Rompehielos', fmt: 'Todos contra todos', mins: 10, met: 'order', unit: '',
+    steps: [['🔎', 'Busca a quien cumpla la casilla'], ['⚡', 'O hagan juntos el mini reto'], ['🥂', '4 en línea: ¡toca FELIZ AÑO!']],
+    full: ['Cada quien recibe su tarjeta de 16 casillas en el celular.', 'Las casillas 🔎 son de buscar: encuentra a alguien que cumpla lo que dice.', 'Las casillas ⚡ son mini retos: háganlo juntos, ahí mismo.', 'Cada casilla es con una persona distinta. Al terminar, tócala para marcarla.', 'Al completar 4 en línea, toca «¡FELIZ AÑO!» y ve con el juez.', 'Para validar, presenta a una de las personas de tu línea y repitan un reto frente al juez.'],
+    mat: ['Celulares', 'Moños para las fotos', 'Vasos desechables para brindar'],
+    win: 'Los 5 primeros bingos válidos ganan 10·7·5·3·3.', peques: 'Van con un adulto que les lee; el adulto no gana por ellos.', mayores: 'Juegan sentados: los demás van a buscarlos.', tip: 'Cada línea mezcla casillas de buscar y mini retos: empieza por quien tengas más cerca.' },
   { n: 5, name: 'Baile congelado del pingüino', icon: '🧊', theme: 'ventisca', block: 'Rompehielos', fmt: 'Todos contra todos', mins: 8, met: 'elim', unit: '',
     steps: [['🎶', 'Baila como pingüino con la música'], ['❄️', 'Cuando la pantalla se congele, ni te muevas'], ['😶', 'Quien se mueva, se ríe o habla, sale']],
     full: ['Todos bailan como pingüinos: brazos pegados y pasitos cortos.', 'Cuando la música se detiene, todos se congelan.', 'Quien se mueva, hable o se ría queda fuera y se vuelve juez ayudante.', 'Cada ronda agrega un reto: en un pie, pose de árbol o cara de Grinch.', 'Siguen hasta que queden 5.'],
@@ -130,13 +130,18 @@ export const PROGRAMA_IDS = ['g04', 'g05', 'g16', 'g06', 'g07', 'g08', 'g15', 'g
 export const BONO_ESPIRITU = 3;
 
 // ---------- Contenido de los juegos digitales ----------
-/** Bingo humano: 16 casillas por persona, sacadas de este banco. */
-export const BINGO = [
-  'Nació en otro estado o país', 'Tiene una mascota', 'Usa lentes', 'Toca un instrumento', 'Cumple años en diciembre', 'Sabe hacer tamales',
-  'Habla otro idioma', 'Es zurdo o zurda', 'Nunca ha roto una piñata', 'Tiene un suéter navideño puesto', 'Es el menor de sus hermanos', 'Ha viajado en avión',
-  'Sabe un chiste navideño', 'Prefiere el ponche al chocolate', 'Odia el turrón', 'Ha visto «Mi pobre angelito» 5+ veces', 'Se sabe un villancico completo', 'Tiene más de 3 primos',
-  'Cocinó algo hoy', 'Come uvas con las campanadas', 'Ya tiene su regalo envuelto', 'Cantó en un coro', 'Sabe hacer una carta a Santa', 'Nació en invierno',
-  'Le gusta la pizza con piña', 'Se ha disfrazado de Santa', 'Tiene una tradición familiar rara', 'Hoy llegó caminando',
+/** Bingo de Año Nuevo: cada tarjeta lleva 8 casillas de buscar y 8 mini retos, sacados de estos bancos. */
+export const BINGO_BUSCAR = [
+  'Se come las 12 uvas a tiempo', 'Ya rompió un propósito de este año', 'Trae algo rojo o amarillo para la suerte', 'Ha salido con maletas a dar la vuelta',
+  'Quiere viajar en 2027', 'Ya tiene su propósito para 2027', 'Aprendió algo nuevo este año', 'Conoció un lugar nuevo este año',
+  'Pasó un Año Nuevo lejos de casa', 'Se ha dormido antes de las 12', 'Barre la casa para sacar lo malo', 'Cocinó algo para hoy',
+  'Estrenó algo hoy', 'Hizo un amigo nuevo este año', 'Llora con los abrazos de las 12', 'Baila hasta que se acaba la música',
+];
+export const BINGO_RETOS = [
+  'Cuenten del 10 al 1 gritando', 'Brinden con vasos vacíos', 'Pónganse un moño y hagan pose', '5 segundos de su mejor baile',
+  'Dense un abrazo de Año Nuevo', 'Digan los 12 meses de un jalón', 'Inventen un saludo secreto', 'Imiten fuegos artificiales',
+  'Finjan comer 12 uvas rapidísimo', 'Canten algo a dúo', 'Choquen las palmas 12 veces', 'Cuéntense lo mejor de su 2026',
+  'Hagan una porra para 2027', 'Caminen con maletas invisibles', 'Digan «feliz año» en otro idioma', 'Sean estatuas por 10 segundos',
 ];
 /** Código del Grinch: 4 pruebas, cada una da un dígito. Código: 3-9-7-6. */
 export const GRINCH = {

@@ -254,6 +254,15 @@ test('04 bingo humano: tarjeta en el celular, bingo y validación del juez', asy
   await playGame(P, 'g04');
   const ph = P.phones[0];
   await expect(ph.locator('.bgrid .bc')).toHaveCount(16);
+  const retos = await ph.locator('.bgrid .bc').evaluateAll(nodes => nodes.map(n => n.classList.contains('bc-reto')));
+  for (const page of [P.tv, ph]) expect(await page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage)).toContain('/anonuevo/fuegos.jpg');
+  expect(await P.host.locator('#curCard').evaluate(n => getComputedStyle(n, '::before').backgroundImage)).toContain('/anonuevo/fuegos.jpg');
+  const [k1, k2] = await ph.locator('.bkey span').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).fontSize));
+  expect(k2).toBe(k1);
+  const lines = [0, 1, 2, 3].flatMap(i => [[0, 1, 2, 3].map(j => i * 4 + j), [0, 1, 2, 3].map(j => j * 4 + i)]).concat([[0, 5, 10, 15], [3, 6, 9, 12]]);
+  for (const line of lines) expect(line.filter(i => retos[i])).toHaveLength(2);
+  const texts = await ph.locator('.bgrid .bc span').allTextContents();
+  expect(new Set(texts).size).toBe(16);
   const size = ph.viewportSize()!;
   await ph.setViewportSize({ width: 320, height: 568 });
   const badges = P.tv.locator('.steps.compact .stp-n');
@@ -278,7 +287,7 @@ test('04 bingo humano: tarjeta en el celular, bingo y validación del juez', asy
   await ph.setViewportSize(size);
   await expect(ph.locator('.bingo-btn')).toBeVisible();
   await ph.locator('.bingo-btn').click();
-  await expect(P.tv.locator('.ticker')).toContainText('BINGO');
+  await expect(P.tv.locator('.ticker')).toContainText('FELIZ AÑO');
   await P.host.locator('#cur [data-a=bok]').click();
   await expect(ph.locator('.mine.gold')).toContainText('#1');
   await expect(P.tv.locator('.rks .rk')).toHaveCount(1);

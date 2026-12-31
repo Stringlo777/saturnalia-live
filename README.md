@@ -57,7 +57,7 @@ Si corriges una marca y una plaza queda vacía, la consola te pide elegir al ree
 | 01 | Concurso de casitas | marcas del jurado + votación del público |
 | 02 | Duelo del puzzle de metal | cronómetro 90 s y ranking por tiempo |
 | 03 | Que no caiga el pingüino | mesas de 5, orden de eliminación |
-| 04 | **Bingo humano** | tarjeta de 4×4 en cada celular, «¡SATURNALIA!» y validación del juez |
+| 04 | **Bingo humano de Año Nuevo** | tarjeta de 4×4 con casillas de buscar y mini retos, «¡FELIZ AÑO!» y validación del juez |
 | 05 | **Baile congelado** | el hielo llega a TV y celulares (manual o modo sorpresa) |
 | 06–10 | Esferas, torre, chimeneas, árbol a ciegas, tesoro | rondas, cronómetro, marcas y podio |
 | 11 | **Trivia · Navidad en México** | trivia en la app (12 preguntas) con podio de la guía |
