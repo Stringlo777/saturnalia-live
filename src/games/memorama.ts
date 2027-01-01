@@ -40,7 +40,7 @@ export const memorama: Game = {
     if (g.ph === 'idle') return `<div class="huge">🃏</div><h2>Mira la pantalla</h2>`;
     if (g.ph === 'end' && !v.local.over) return `<div class="huge">⏱️</div><h2>¡Terminó el tiempo!</h2>`;
     if (v.local.over) return `<div class="huge pop">🎉</div><h2>¡Terminaste en ${Math.round(v.local.over.ms / 1000)} s!</h2><p>${v.local.over.moves} intentos</p>`;
-    return `<p class="mute">${cd(g.ends)} s · <span id="mv">0</span> intentos</p><div class="memo" id="memo">${deck(g.seed).map((e, i) => `<button data-i="${i}" data-e="${e}">❄️</button>`).join('')}</div>`;
+    return `<p class="mute">${cd(g.ends)} s · <span id="mv">0</span> intentos</p><div class="memo" id="memo">${deck(g.seed).map((e, i) => `<button data-i="${i}" data-e="${e}">✨</button>`).join('')}</div>`;
   },
   mount(root, g, v) {
     const m = root.querySelector('#memo') as HTMLElement | null; if (!m || g.ph !== 'play') return;
@@ -50,7 +50,7 @@ export const memorama: Game = {
       buttons.forEach((b, i) => {
         const ok = state.matched.includes(i), up = state.open.includes(i);
         b.classList.toggle('ok', ok); b.classList.toggle('up', up || ok);
-        b.textContent = up || ok ? b.dataset.e! : '❄️';
+        b.textContent = up || ok ? b.dataset.e! : '✨';
       });
       root.querySelector('#mv')!.textContent = String(state.moves);
     };

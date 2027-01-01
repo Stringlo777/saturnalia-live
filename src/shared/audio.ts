@@ -1,4 +1,4 @@
-// Sonidos navideños con Web Audio (sin archivos). Se activan tras el primer toque en la página.
+// Sonidos de fiesta con Web Audio (sin archivos). Se activan tras el primer toque en la página.
 let ctx: AudioContext | null = null;
 let muted = false;
 const get = () => {

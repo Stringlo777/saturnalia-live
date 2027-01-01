@@ -8,7 +8,7 @@ const main = $('#stage');
 let me: { name: string; cat: string } | null = null;
 try { me = JSON.parse(localStorage.getItem('satme' + AS) || 'null'); } catch { /* sin datos guardados */ }
 
-const CAT_EMO: Record<string, string> = { Peques: '🧸', Chavos: '🎮', Adultos: '🎄', Sabios: '🌟' };
+const CAT_EMO: Record<string, string> = { Peques: '🧸', Chavos: '🎮', Adultos: '🥂', Sabios: '🌟' };
 function joinForm() {
   main.innerHTML = `<div class="join pop"><div class="entry-photo" aria-hidden="true"></div><h1 class="title">¡Io, Saturnalia!</h1><p class="mute join-sub">Sala <b>${esc(code)}</b> · escribe cómo quieres que te llamen en la pantalla</p>
     <form id="jf"><label class="join-l">Tu nombre<input id="jn" maxlength="24" required autocomplete="nickname" placeholder="Ej. Abuela Lupe" value="${esc(me?.name || '')}"></label>

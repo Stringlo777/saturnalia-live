@@ -6,7 +6,7 @@ import { btn } from './helpers';
 import type { Game } from './types';
 
 const SEG = 8, MS = 5000;
-const COL = ['#c1121f', '#2a9d8f', '#e9c46a', '#264653', '#e76f51', '#7b2cbf', '#118ab2', '#06d6a0'];
+const COL = ['#a3142a', '#1d1713', '#8a6418', '#4a0c16', '#a3142a', '#1d1713', '#8a6418', '#4a0c16'];
 
 export const ruleta: Game = {
   id: 'ruleta', name: 'Ruleta de retos', icon: '🎡', theme: 'teatro', blurb: 'Gira la ruleta: ¡un jugador cumple el reto!',
@@ -27,7 +27,7 @@ export const ruleta: Game = {
   },
   tick(c, g) { if (g.ph === 'spin' && c.now() > g.at + MS) { g.ph = 'done'; sfx.win(); c.push(); } },
   tv(g, v) {
-    const wheel = `<div class="wheel-wrap"><div class="pin">▼</div><div class="wheel" id="wheel" style="background:conic-gradient(${COL.map((c, i) => `${c} ${i * 45}deg ${(i + 1) * 45}deg`).join(',')})">${Array.from({ length: SEG }, (_, i) => `<span style="transform:rotate(${i * 45 + 22.5}deg) translateY(-34%)">${g.seg[i] ? esc(String(g.seg[i]).slice(0, 22)) : '🎁'}</span>`).join('')}</div></div>`;
+    const wheel = `<div class="wheel-wrap"><div class="pin">▼</div><div class="wheel" id="wheel" style="background:conic-gradient(${COL.map((c, i) => `${c} ${i * 45}deg ${(i + 1) * 45}deg`).join(',')})">${Array.from({ length: SEG }, (_, i) => `<span style="transform:translateY(-50%) rotate(${i * 45 - 67.5}deg)">${g.seg[i] ? esc(g.seg[i]) : '🎁'}</span>`).join('')}</div></div>`;
     const who = g.who ? esc(v.pub.players[g.who]?.n ?? '') : '';
     return `<h1 class="title">🎡 Ruleta de retos</h1><div class="split">${wheel}<div class="res">${g.ph === 'done' ? `<div class="pop"><p class="big">¡Te toca, ${who}!</p><p class="reto">${esc(g.seg[g.idx])}</p></div>` : g.ph === 'spin' ? '<p class="big">…</p>' : '<p class="big">¡Gira la ruleta!</p>'}</div></div>`;
   },

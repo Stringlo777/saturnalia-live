@@ -1,8 +1,11 @@
-/* Año Nuevo: negro, oro y rojo sobre papel marfil. Se activa por juego con theme: 'anonuevo'.
+/* Año Nuevo: negro, oro y rojo sobre papel marfil. Skin de toda la fiesta; la foto depende del juego.
    «html» sube la especificidad: al compilar, Vite puede poner esta hoja antes que arena.css. */
-html .arena[data-game="g04"] { --scene:url('/anonuevo/fuegos.jpg'); }
-html .arena[data-game="copa"] { --scene:url('/anonuevo/bengala.jpg'); }
-html .arena:is([data-game="g04"],[data-game="copa"]):is(:has(.est-pod),:has(.mine.gold)) { --scene:url('/anonuevo/brindis.jpg'); }
+html .arena[data-game] { --scene:url('/anonuevo/fuegos.jpg'); }
+html .arena:is([data-game="g05"],[data-game="g08"],[data-game="g13"],[data-game="g17"],[data-game="g18"],[data-game="ruleta"],[data-game="karaoke"]) { --scene:url('/anonuevo/bokeh.jpg'); }
+html .arena:is([data-game="copa"],[data-game="g06"],[data-game="g07"],[data-game="g12"],[data-game="g15"],[data-game="g20"],[data-game="renos"]) { --scene:url('/anonuevo/bengala.jpg'); }
+html .arena:is([data-game="g02"],[data-game="g09"],[data-game="g11"],[data-game="g14"],[data-game="trivia"],[data-game="sopa"],[data-game="memorama"]) { --scene:url('/anonuevo/ciudad.jpg'); }
+html .arena:is([data-game="g10"],[data-game="g16"],[data-game="g19"],[data-game="descanso"],[data-game="probable"],[data-game="verdades"]) { --scene:url('/anonuevo/copas.jpg'); }
+html .arena[data-game="podium"],html .arena[data-game]:is(:has(.est-pod),:has(.mine.gold)) { --scene:url('/anonuevo/brindis.jpg'); }
 
 html .arena[data-theme=anonuevo] { --night:#0b0908; --night-2:#1d1713; --oro:#e9c46a; --oro-2:#f8e6b0; --marfil:#fbf5e4; --berry:#a3142a; --rojo:#a3142a; }
 html .arena[data-theme=anonuevo][data-game] { background:var(--night);color:var(--marfil); }
@@ -57,8 +60,8 @@ html .arena[data-theme=anonuevo] .bingo-btn { background:linear-gradient(180deg,
 @media(prefers-reduced-motion:reduce){[data-theme=anonuevo] .bc{transition:none}[data-theme=anonuevo] :is(.bc.win,.bingo-btn){animation:none}}
 
 /* Consola */
-html .host-view:is([data-game="g04"],[data-game="copa"]) .joinbox { background:#14100d;border:1px solid #e9c46a; }
-html .host-view:is([data-game="g04"],[data-game="copa"]) #curCard { border-top:4px solid #a3142a; }
+html .host-view .joinbox { background:#14100d;border:1px solid #e9c46a; }
+html .host-view #curCard { border-top:4px solid #a3142a; }
 
 /* Telón: un nombre largo ocupa dos renglones en el celular. */
 #curtain .cn { text-align:center;padding-inline:6vw;text-wrap:balance; }
@@ -97,3 +100,50 @@ html .player-view[data-theme=anonuevo] .steps-ph .stp b { flex:none;display:grid
 html .player-view[data-theme=anonuevo] .ph-timer { color:#f8e6b0; }
 .copa-teams em { white-space:nowrap; }
 .copa-pod .copa-row strong { flex:none;min-width:1.6em;text-align:center; }
+
+/* Lobby y portada */
+.lobby-sub { margin:0 0 .6em;font:600 clamp(16px,2vw,34px)/1.2 "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#e9c46a; }
+html .hub-view { --pine:#1d1713;--berry:#a3142a; }
+html .arena .lane .rd { transform:translateY(-52%) rotate(45deg); }
+
+/* Pantallas de entrada: negro con la foto al fondo (antes, azul). */
+html .arena:is(.player-view,.tv-view)[data-theme=anonuevo]:not([data-game]) { min-height:100vh;background:linear-gradient(#0b0908e0,#0b0908c0),url('/anonuevo/fuegos.jpg') center/cover fixed #0b0908; }
+html .arena:is(.player-view,.tv-view)[data-theme=anonuevo]:not([data-game])::before { background:none; }
+html .arena .tv-idle { min-height:100vh;max-width:none;width:min(680px,92vw);padding:3vh 0;display:grid;align-content:center; }
+html .tv-view .tv-idle .entry-card { border:1px solid #e9c46a; }
+html .tv-view .tv-idle .entry-brand { font-size:56px;font-style:italic;margin:.1em 0; }
+
+/* TV: todo cabe arriba de la barra de puntos. */
+html .tv-view[data-theme=anonuevo] .est { gap:1.4vh; }
+html .tv-view[data-theme=anonuevo] .steps.compact { gap:1.2vh; }
+html .tv-view[data-theme=anonuevo] .steps.compact .stp { padding:1.1vh 1.4vw; }
+html .tv-view[data-theme=anonuevo] .steps.compact .stp p { font-size:clamp(16px,min(1.9vw,3.2vh),36px);line-height:1.2; }
+html .tv-view[data-theme=anonuevo] .steps.compact .stp-e { font-size:clamp(28px,min(3.2vw,5.6vh),60px); }
+html .tv-view[data-theme=anonuevo] .rks { padding:1.4vh 1.4vw; }
+html .tv-view[data-theme=anonuevo] .est-f { padding:.8vh 1.4vw; }
+html .tv-view .sopa-tv .sopa { width:min(100%,82vh);margin:auto; }
+html .tv-view .sopa-tv .sopa i { font-size:clamp(14px,min(2.6vw,4vh),38px); }
+html .tv-view .split-v .board { width:min(66vw,88vh);border-color:#b08a35; }
+html .tv-view .hint { font-size:clamp(26px,min(4vw,6vh),56px); }
+html .tv-view .brow i { min-width:max-content;box-sizing:border-box; }
+html .tv-view .track:not(:has(.lane:nth-of-type(10))) .lane { height:6.6vh; }
+html .tv-view .track:not(:has(.lane:nth-of-type(10))) .rd { font-size:5vh; }
+html .tv-view .lane { background:#0b0908cc;border:1px solid #e9c46a44; }
+html .tv-view .wheel { border-color:#e9c46a; }
+html .tv-view .wheel span { left:50%;top:50%;width:47%;margin:0;padding-left:15%;box-sizing:border-box;transform-origin:0 50%;text-align:right;line-height:1.15;color:#fff;text-shadow:0 1px 3px #000c; }
+html .tv-view .ice { display:grid;align-content:center;justify-items:center;background:#1d1713;color:#fbf5e4;border:4px double #e9c46a; }
+html .arena[data-theme=anonuevo][data-game="podium"]::before { background:linear-gradient(#0b0908d9,#0b0908b8),var(--scene) center/cover; }
+
+/* Celular */
+html .player-view .pwrap .ice-ph { background:#e9c46a;color:#1b1503;border-radius:6px;text-align:center; }
+html .player-view .pwrap .ice-ph :is(h2,p) { color:inherit;text-align:center; }
+html .player-view .pwrap p .word { display:inline-block;padding:6px 14px;border-radius:6px;font-size:26px; }
+
+/* Consola */
+html .host-view header.h { padding:14px 18px;border-radius:5px; }
+html .host-view .host-mast #voceo-link,html .host-view .wordmark span { color:#e9c46a;border-color:#e9c46a; }
+html .host-view #cur .mc + .row { margin-top:10px; }
+html .tv-view .lobby .names .chip { color:#1b1503;text-shadow:none;font-size:clamp(15px,1.5vw,28px); }
+html .tv-view .lobby.lobby-full .names .chip { font-size:clamp(13px,1.15vw,22px); }
+html .tv-view .track:not(:has(.lane:nth-of-type(10))) .ln { font-size:clamp(15px,2.6vh,26px); }
+html .tv-view .tv-idle .entry-card { overflow:hidden;padding-top:0; }

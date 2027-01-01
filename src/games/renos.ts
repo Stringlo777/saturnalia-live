@@ -8,11 +8,11 @@ function end(c: any, g: any) {
   if (g.ph !== 'run') return;
   g.ph = 'end';
   // quien no llegó recibe puntos según su avance
-  for (const [id, n] of Object.entries<number>(g.prog)) if (!g.fin.includes(id) && n > 0) c.award(id, Math.round((n / GOAL) * 80), 'Carrera de renos');
+  for (const [id, n] of Object.entries<number>(g.prog)) if (!g.fin.includes(id) && n > 0) c.award(id, Math.round((n / GOAL) * 80), 'Carrera de cohetes');
   sfx.win(); c.newRound(); c.push();
 }
 export const renos: Game = {
-  id: 'renos', name: 'Carrera de renos', icon: '🦌', theme: 'ventisca', blurb: 'Toca tu pantalla lo más rápido que puedas',
+  id: 'renos', name: 'Carrera de cohetes', icon: '🚀', theme: 'ventisca', blurb: 'Toca tu pantalla lo más rápido que puedas',
   volatile: ['prog'],
   init: () => ({ ph: 'idle', goal: GOAL, ends: 0, prog: {}, fin: [], _t0: 0 }),
   onMsg(c, g, pid, m) {
@@ -34,9 +34,9 @@ export const renos: Game = {
     c.push();
   },
   tv(g, v) {
-    if (g.ph === 'idle') return `<h1 class="title">🦌 Carrera de renos</h1><p class="big">¡Prepara el dedo!</p>`;
+    if (g.ph === 'idle') return `<h1 class="title">🚀 Carrera de cohetes</h1><p class="big">¡Prepara el dedo!</p>`;
     const ids = Object.keys(v.pub.players).sort();
-    return `<h1 class="title">🦌 Carrera de renos <span class="timer">${g.ph === 'run' ? cd(g.ends) : '¡Fin!'}</span></h1><div class="track">${ids.map((id) => `<div class="lane" data-id="${id}"><span class="ln">${esc(v.pub.players[id].n)}</span><span class="rd">🦌</span></div>`).join('')}<div class="flag">🏁</div></div>`;
+    return `<h1 class="title">🚀 Carrera de cohetes <span class="timer">${g.ph === 'run' ? cd(g.ends) : '¡Fin!'}</span></h1><div class="track">${ids.map((id) => `<div class="lane" data-id="${id}"><span class="ln">${esc(v.pub.players[id].n)}</span><span class="rd">🚀</span></div>`).join('')}<div class="flag">🏁</div></div>`;
   },
   live(root, g, v) {
     root.querySelectorAll<HTMLElement>('.lane').forEach((l) => {
@@ -47,9 +47,9 @@ export const renos: Game = {
     const me = root.querySelector('#myprog') as HTMLElement | null; if (me) me.textContent = `${Math.round(((g.prog[v.me] || 0) / GOAL) * 100)}%`;
   },
   play(g, v) {
-    if (g.ph === 'run') return `<p class="mute">${cd(g.ends)} s</p><div class="bar"><i id="bar" style="width:0"></i></div><button class="tapbtn" id="tap">🦌<br>¡TOCA!</button><p class="mute"><span id="cnt">0</span> toques</p>`;
-    if (g.ph === 'end') { const r = g.fin.indexOf(v.me); return `<div class="huge pop">${r >= 0 ? '🏁' : '🦌'}</div><h2>${r >= 0 ? `Llegaste #${r + 1}` : 'No llegaste a la meta'}</h2><p>+${v.pub.players[v.me]?.last ?? 0} pts</p>`; }
-    return `<div class="huge">🦌</div><h2>Mira la pantalla</h2>`;
+    if (g.ph === 'run') return `<p class="mute">${cd(g.ends)} s</p><div class="bar"><i id="bar" style="width:0"></i></div><button class="tapbtn" id="tap">🚀<br>¡TOCA!</button><p class="mute"><span id="cnt">0</span> toques</p>`;
+    if (g.ph === 'end') { const r = g.fin.indexOf(v.me); return `<div class="huge pop">${r >= 0 ? '🏁' : '🚀'}</div><h2>${r >= 0 ? `Llegaste #${r + 1}` : 'No llegaste a la meta'}</h2><p>+${v.pub.players[v.me]?.last ?? 0} pts</p>`; }
+    return `<div class="huge">🚀</div><h2>Mira la pantalla</h2>`;
   },
   mount(root, g, v) {
     const b = root.querySelector('#tap') as HTMLElement | null; if (!b) return;

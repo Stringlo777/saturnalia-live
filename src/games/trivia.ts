@@ -76,7 +76,7 @@ function reveal(c: any, g: any) {
 
 export const base = (ri: number, guia: number) => ({ ri, guia, qi: -1, ph: 'idle', cur: null, answered: 0, ends: 0, total: TOTAL, dist: null, right: -1, _ans: {}, _c: 0, _tot: {}, tot: {}, top: [], done: false, part: false });
 export const trivia: Game = {
-  id: 'trivia', name: 'Trivia navideña', icon: '🧠', theme: 'aurora', blurb: 'Pregunta con 4 opciones, gana el más rápido',
+  id: 'trivia', name: 'Trivia de Año Nuevo', icon: '🧠', theme: 'aurora', blurb: 'Pregunta con 4 opciones, gana el más rápido',
   persist: ['ans'],
   init: () => base(0, 0),
   onMsg(c, g, pid, m) {

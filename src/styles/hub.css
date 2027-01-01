@@ -16,8 +16,8 @@
 .steps-l li::before{content:counter(s);position:absolute;left:14px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;background:var(--gold);color:var(--ink);font:18px/36px "Archivo Black";text-align:center;box-shadow:0 3px 0 #a8731c}
 footer{text-align:center;opacity:.6;font-size:14px}
 @media(max-width:800px){.video{grid-template-columns:1fr}}
-.playbook{background:linear-gradient(135deg,#10382f,#142821);border:1px solid var(--edge);border-radius:var(--r);padding:clamp(18px,4vw,40px);color:#fff}
-.playbook select{display:block;width:100%;margin:8px 0 22px;padding:12px;font:inherit;background:#fff7e4;color:#173529;border-radius:10px}
+.playbook{background:linear-gradient(135deg,#1b1611,#17120f);border:1px solid var(--edge);border-radius:var(--r);padding:clamp(18px,4vw,40px);color:#fff}
+.playbook select{display:block;width:100%;margin:8px 0 22px;padding:12px;font:inherit;background:#fff7e4;color:#1d1712;border-radius:10px}
 .playbook article header small,.playbook legend{color:var(--gold);font-weight:700}
 .playbook h3{font:clamp(23px,4vw,42px)/1.12 "Archivo Black",sans-serif;margin:8px 0 18px}
 .sheet-columns{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(14px,3vw,32px);align-items:start}

@@ -44,7 +44,7 @@ export async function startSurface(role: 'tv' | 'player', code: string, onState?
     const G = BY_ID[pub.game]; if (!G) return;
     // El telón tapa el cambio: no dibujamos el juego nuevo hasta que esté cerrado.
     if (pub.trans && pub.trans.id === pub.game && TRANS_MS - (pub.trans.until - now()) < 900) { setTimeout(render, 120); return; }
-    document.body.dataset.theme = G.theme;
+    document.body.dataset.theme = 'anonuevo';   // skin única de la fiesta; la foto cambia según data-game (anonuevo.css)
     document.body.dataset.game = G.id;
     const vol = new Set(G.volatile ?? []);
     const g = Object.fromEntries(Object.entries(pub.g ?? {}).filter(([k]) => !vol.has(k)));

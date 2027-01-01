@@ -1,11 +1,11 @@
-// Capa visual compartida: nieve ambiente, barra de campeones de la TV, avisos de puntos y números que cuentan.
+// Capa visual compartida: destellos de ambiente, barra de campeones de la TV, avisos de puntos y números que cuentan.
 import type { Pub } from './types';
 import { sfx } from './audio';
 import { confetti } from './fx';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Nieve y destellos muy sutiles detrás de todo (menos densos en el celular para cuidar la batería). */
+/** Destellos dorados muy sutiles detrás de todo (menos densos en el celular para cuidar la batería). */
 export function startAmbient(role: 'tv' | 'player') {
   if (calm()) return;
   const cv = document.createElement('canvas'); cv.id = 'ambient';

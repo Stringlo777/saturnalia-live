@@ -1,4 +1,4 @@
-// Juegos de la guía que tienen una parte digital propia: la tarjeta de bingo en el celular, la caja fuerte del Grinch,
+// Juegos de la guía que tienen una parte digital propia: la tarjeta de bingo en el celular, la caja fuerte de medianoche,
 // el botón «¡IO!» de «Atínale a la canción» y el hielo del baile congelado. Todos usan el motor de estaciones
 // (rondas, podio 10·7·5·3·3, premio) y solo agregan lo que es distinto.
 import { esc, rng, shuffle, pick } from '../shared/util';
@@ -83,19 +83,19 @@ export const congelado: Game = makeStation(def(5), {
   },
   tv: (g, v) => {
     const d = def(5), alive = g.alive.filter((x: string) => v.pub.players[x]);
-    const stage = g.frz ? `<div class="ice pop"><div class="ice-e">❄️</div><h2>¡CONGELADOS!</h2><p class="reto">${esc(g.ch)}</p></div>` : `<div class="dance"><div class="dance-e">🐧</div><h2>¡A bailar como pingüinos!</h2></div>`;
+    const stage = g.frz ? `<div class="ice pop"><div class="ice-e">❄️</div><h2>¡CONGELADOS!</h2><p class="reto">${esc(g.ch)}</p></div>` : `<div class="dance"><div class="dance-e">💃</div><h2>¡A bailar como si ya fueran las 12!</h2></div>`;
     return `<div class="est-split">${stage}<div class="rks"><h3>${alive.length || g.out.length ? `Siguen en pie: ${alive.length}` : 'Todos a la pista'}</h3><div class="alive">${alive.map((id: string) => `<span class="chip">${esc(v.pub.players[id].n)}</span>`).join('')}</div>${stepsBlock(d, 'compact')}</div></div>`;
   },
   play: (g, v) => {
     const out = g.out.includes(v.me);
     if (out) return `<div class="mine out">❌ Quedaste fuera · ahora eres juez ayudante</div>`;
     return g.frz ? `<div class="ice-ph pop"><div class="huge">❄️</div><h2>¡CONGELADO!</h2><p class="big">${esc(g.ch)}</p><p>No te muevas, no hables, no te rías…</p></div>`
-      : `<div class="dance-ph"><div class="huge">🐧</div><h2>¡Baila!</h2><p>Brazos pegados y pasitos cortos. Cuando la pantalla se congele, ¡alto!</p></div>`;
+      : `<div class="dance-ph"><div class="huge">💃</div><h2>¡Baila!</h2><p>Como si ya fueran las 12. Cuando la pantalla se congele, ¡alto!</p></div>`;
   },
   mount: (_r, g, v) => { if (v.role === 'player' && g.frz && !g.out.includes(v.me)) navigator.vibrate?.([200, 80, 200]); },
 });
 
-// ---------- 12 · Código del Grinch: caja fuerte con 4 pruebas ----------
+// ---------- 12 · Caja fuerte de medianoche: caja fuerte con 4 pruebas ----------
 export const grinch: Game = makeStation(def(12), {
   hideEntry: true,
   init: () => ({ go: false, _tr: {} }),
