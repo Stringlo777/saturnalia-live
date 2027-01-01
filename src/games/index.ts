@@ -13,10 +13,11 @@ import { karaoke } from './karaoke';
 import { plainStations } from './estacion';
 import { bingo, congelado, grinch, cancion } from './digitales';
 import { g11, g14 } from './triviaG';
+import { copa } from './copa';
 import { PROGRAMA_IDS } from './guia';
 
-/** Los 20 juegos de la guía v6, en su orden (01–20). Sus puntos cuentan para el campeonato. */
-export const GUIA: Game[] = [...plainStations, bingo, congelado, grinch, cancion, g11, g14].sort((a, b) => a.n! - b.n!);
+/** Los 20 juegos de la guía v6, en su orden (01–20), y la Copa de Medianoche. Sus puntos cuentan para el campeonato. */
+export const GUIA: Game[] = [...plainStations, bingo, congelado, grinch, cancion, g11, g14].sort((a, b) => a.n! - b.n!).concat(copa);
 
 /** Juegos digitales extra: para el descanso o si sobra tiempo. Sus puntos van aparte y no cuentan para el campeonato. */
 export const EXTRAS: Game[] = [trivia, ruleta, probable, pictionary, sopa, memorama, verdades, renos, karaoke]

@@ -124,7 +124,7 @@ export const DEFS: Def[] = [
 ];
 
 /** Programa de la noche según la guía v6 (orden de la cola). */
-export const PROGRAMA_IDS = ['g04', 'g05', 'g16', 'g06', 'g07', 'g08', 'g15', 'g09', 'descanso', 'g10', 'g17', 'g18', 'g11', 'g19', 'g12', 'g20', 'g13', 'g03', 'g02', 'g14', 'podium'];
+export const PROGRAMA_IDS = ['g04', 'g05', 'g16', 'g06', 'g07', 'g08', 'g15', 'g09', 'copa', 'descanso', 'g10', 'g17', 'g18', 'g11', 'g19', 'g12', 'g20', 'g13', 'g03', 'g02', 'g14', 'podium'];
 
 /** Cada cuántos juegos hay un bloque nuevo (para el aviso «Bono de espíritu máx. 3 por bloque»). */
 export const BONO_ESPIRITU = 3;
